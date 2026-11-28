@@ -109,6 +109,13 @@ main { max-width: 720px; margin: 0 auto; padding: 14px 16px calc(150px + env(saf
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 10px; overflow: hidden; box-shadow: 0 1px 2px rgba(3,17,71,.05); }
 .card.open { border-color: var(--accent); }
 .card.flash { box-shadow: 0 0 0 3px var(--yellow); }
+/* その人の面談カードだけ（Sales GO!-012） */
+.focus-bar { margin: 0 0 10px; }
+.focus-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 6px 18px 6px 12px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 15px; font-weight: 900; cursor: pointer; }
+.focus-back span { font-size: 22px; line-height: 1; margin-top: -2px; }
+.focus-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; color: var(--head); font-size: 16px; }
+.focus-h b { font-weight: 900; }
+.focus-all { margin-top: 6px; }
 .pad { padding: 12px 14px; }
 .empty { color: var(--sub); text-align: center; padding: 22px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
 .note { font-size: 12px; color: var(--sub); margin-top: 6px; }
@@ -526,6 +533,7 @@ let D = null;                 // 受け口から来たデータ（me）
 let TAB = 'today';
 let FP = '', FM = '';         // 面談の絞り込み：案件・担当（管理者）
 let OPEN = '';                // 開いている面談のカード
+let FOCUS = '', FOCUS_FROM = '';   // その人の面談カードだけを出す（LINE のトーク・今日タブから直接・Sales GO!-012）と、もどる先のタブ
 const WATCH = {};             // 面談ID → {cls, text, id}
 let NUM_I = 0;                // 数字：0＝今月・1＝先月
 let NUM_ALL = true;           // 管理者：全員の表を出す
@@ -685,6 +693,7 @@ async function sendReassign(id, what) {
 
 // ---- 面談 ----
 function renderMeet() {
+  if (FOCUS) { renderFocus(); return; }
   const all = rowsVis();
   const cnt = p => all.filter(r => !p || r.project === p).length;
   let h = '<div class="chips">' + [['', 'すべて'], ['広告', '広告'], ['旅キャリ', '旅キャリ']].map(([k, l]) =>
@@ -716,6 +725,31 @@ function renderMeet() {
   if (hist.length) h += '<details class="more"><summary>最近の依頼 ' + hist.length + '件</summary>' + hist.map(histRow).join('') + '</details>';
   $('#v-meet').innerHTML = h;
 }
+// その人の面談カードだけ（Sales GO!-012・2026-11-29 SHUHEY「LINEから面談の一覧に飛んで探すのがめんどくさい」）。
+// 担当・案件の絞り込みや「終わった面談」の折りたたみに関係なく、押した人のカードを開いた形で上に出す
+function renderFocus() {
+  const r = meetingById(FOCUS);
+  const back = FOCUS_FROM === 'line' ? 'LINE のトークにもどる' : FOCUS_FROM === 'today' ? '今日にもどる' : 'もどる';
+  let h = '<div class="focus-bar"><button type="button" class="focus-back" data-focus-back="1"><span aria-hidden="true">‹</span> ' + back + '</button></div>';
+  if (r) {
+    h += '<div class="focus-h"><span class="ic" aria-hidden="true">📋</span><b>' + custName(r) + ' の面談カード</b>' + tagOf(r) + '</div>' + card(r) +
+      '<div class="note">日程の変更・キャンセル・担当の変更・報告は、このカードからそのままできます。</div>';
+  } else {
+    h += '<div class="empty">この方の面談は、いまの画面に出ていません（担当の切り替えか、2週間より先・前の面談かもしれません）</div>';
+  }
+  h += '<button type="button" class="go second focus-all" data-focus-all="1">面談の一覧をぜんぶ見る</button>';
+  $('#v-meet').innerHTML = h;
+}
+function goMeet(id, from) {
+  FOCUS = id; OPEN = id; FP = ''; FOCUS_FROM = from || TAB;
+  try { history.pushState({ focus: 1 }, ''); } catch (e) {}
+  showTab('meet');
+}
+function leaveFocus() {
+  const to = FOCUS_FROM === 'line' ? 'line' : FOCUS_FROM && FOCUS_FROM !== 'meet' ? FOCUS_FROM : 'today';
+  FOCUS = ''; FOCUS_FROM = ''; showTab(to);
+}
+window.addEventListener('popstate', () => { if (FOCUS && !(history.state && history.state.focus)) leaveFocus(); });   // スマホの「戻る」でも、もとの画面へ
 function histRow(q) {
   const ng = ['error', 'expired', 'refused'].includes(q.status);
   const st = { new: '受付済み', running: '実行中', done: '完了', refused: '実行せず', error: '失敗・要確認', expired: '期限切れ' }[q.status] || q.status;
@@ -1658,12 +1692,18 @@ document.addEventListener('click', e => {
   const t = e.target;
   if (window.LG && LG.click(e)) return;   // LINE GO! のボタン（Sales GO!-007）
   if (t.closest('[data-close]')) { closeSheet(); return; }
-  const tb = t.closest('[data-tab]'); if (tb) { showTab(tb.dataset.tab); return; }
+  const tb = t.closest('[data-tab]'); if (tb) { FOCUS = ''; showTab(tb.dataset.tab); return; }
+  if (t.closest('[data-focus-back]')) { if (history.state && history.state.focus) history.back(); else leaveFocus(); return; }
+  if (t.closest('[data-focus-all]')) {
+    const id = FOCUS; FOCUS = ''; FOCUS_FROM = ''; renderMeet();
+    const el = id && $('.card[data-id="' + CSS.escape(id) + '"]'); if (el) { const d = el.closest('details'); if (d) d.open = true; el.scrollIntoView({ block: 'start' }); }
+    return;
+  }
   if (t.closest('[data-rules]')) { goRules(); return; }
   const gr = t.closest('[data-go-report]'); if (gr) { startReport(gr.dataset.goReport); return; }
   const gm = t.closest('[data-go-meet]'); if (gm) {
-    const id = gm.dataset.goMeet; OPEN = id; FP = ''; showTab('meet');
-    const el = $('.card[data-id="' + CSS.escape(id) + '"]'); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
+    goMeet(gm.dataset.goMeet, gm.dataset.from);   // 一覧で探さず、その人のカードだけを開く（Sales GO!-012）
+    const el = $('.card[data-id="' + CSS.escape(gm.dataset.goMeet) + '"]'); if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
     return;
   }
   const fp = t.closest('[data-fp]'); if (fp) { FP = fp.dataset.fp; render(); return; }
@@ -1753,6 +1793,7 @@ function demoData() {
     row({ applicant_id: 'ext_demo06', name: '森 りさ', start: at(3, 13), reminder: 'external', reminder_text: '自動（Zoom の案内のみ）', kind: 'external' }),
     row({ applicant_id: 'demo10', name: '渡辺 ひかり', start: at(2, 20), stage: 'ロードマップ面談（2回目以降）', hearing: H2, hearing_kind: 'submitted', plan: PLAN2, plan_at: at(-1, 23, 30).slice(0, 16), plan_url: '' }),
     row({ applicant_id: 'demo11', name: '松本 りょう', start: at(3, 19), hearing_kind: 'first', hearing_until: at(2, 19) }),
+    row({ applicant_id: 'demo13', name: '岡田 かすみ', start: at(0, 18), hearing_kind: 'submitted', stage: 'ロードマップ面談・ヒアリング済' }),   // 値段のあとの「難しそう」の見本（Sales GO!-012）
     row({ applicant_id: 'demo07', name: '中村 だいき', start: at(5, 19, 30), reminder: 'off', reminder_text: '停止中', hold_text: '日程が決まるまで止めています', resched_state: 'waiting', resched_since: at(-1, 10, 0), resched_until: at(2, 10, 0), hearing_kind: 'submitted' }),
     // 時刻を過ぎた予約（一覧に残る6時間）の見本：手動で日程変更したが、その日時も過ぎた人（2026-11-26）
     row({ applicant_id: 'demo12', name: '石井 ななみ', start: at(0, 9), manual_new_start: at(0, 11, 30), past: '1', report: 'needed', reminder: 'off', reminder_text: '止めている', hold_text: '手動で日程変更（UTAGEの予約は ' + mdt(at(0, 9)) + ' のまま）', stage: '面談時刻を過ぎた（参加状況は未記録）' }),

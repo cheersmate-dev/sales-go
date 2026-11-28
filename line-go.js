@@ -14,8 +14,11 @@
   const SUBS = [['talk', 'トーク'], ['stall', '止まった'], ['bridge', '依頼'], ['skills', 'スキル帳'], ['rules', 'ルール']];
   // 作戦：止まった状況（LINE GO!-005・2026-11-28 SHUHEY「期限つきのメッセージを送ってないから、ずっと残る。状況ごとに作戦を打ち込んで、次は自動で」）
   // 見分け方は Mac mini（sgo_line_go.py の situation_of）と同じ。受け口からは tactics（作戦）と bridges の kind=stalled／close が来る
-  const SITS = [['noshow_nohearing', '面談の時間を過ぎた・ヒアリングも未'], ['noshow', '面談の時間を過ぎた・参加したか分からない'], ['hearing_late', '面談が24時間以内なのに、ヒアリングが未']];
+  const SITS = [['noshow_nohearing', '面談の時間を過ぎた・ヒアリングも未'], ['noshow', '面談の時間を過ぎた・参加したか分からない'], ['hearing_late', '面談が24時間以内なのに、ヒアリングが未'],
+    ['price_decline', '値段をお伝えしたら「難しそう」と返事']];   // Sales GO!-012：無職・パートの方に先に値段と規模感 →「難しそう」→ お礼でしめくくる（期限なし）
   const CLOSE = { cancel: '自動でキャンセルにする', hand: '担当に任せる', none: 'なにもしない（待つ）' };
+  const AFTER = { cancel: 'お礼を送ったら、面談を自動でキャンセルにする', hand: '担当に任せる（面談はそのまま）', none: 'なにもしない' };   // 期限の無い作戦（Sales GO!-012）
+  const noDl = tc => !!tc && (tc.deadline === false || tc.key === 'price_decline');
   const WD = '日月火水木金土';
   const LATE = '返信がおそくなってしまい、すみません！\n';
   const NOISE = { 'その他': 1, '関係なし': 1, 'なし': 1, '不明': 1 };
@@ -134,7 +137,8 @@
     const s = step(t);
     const steps = STEPS.map((n, i) => '<li class="' + (i < s ? 'done' : i === s ? 'cur' : '') + '"><span class="dot">' + (i < s ? '✓' : i + 1) + '</span>' + n + '</li>').join('');
     let h = '<div class="lg-conv-h"><div class="r1"><button type="button" class="lg-back" data-lg-back="1" aria-label="一覧にもどる"><span aria-hidden="true">‹</span> 一覧</button><h2>' + esc(name(t)) + '</h2>' +
-      (t.stage ? '<span class="lg-chip ' + stCls(t.stage) + '">' + esc(t.stage) + '</span>' : '') + '</div><ol class="lg-steps" aria-label="この方の歩み">' + steps + '</ol></div>';
+      (t.applicant_id && meetingById(t.applicant_id) ? '<button type="button" class="lg-card-go" data-go-meet="' + esc(t.applicant_id) + '" data-from="line">面談カード <span aria-hidden="true">›</span></button>' : '') +   // その人の面談カードへ直接（Sales GO!-012）
+      '</div>' + (t.stage ? '<div class="lg-stage-row"><span class="lg-chip ' + stCls(t.stage) + '">' + esc(t.stage) + '</span></div>' : '') + '<ol class="lg-steps" aria-label="この方の歩み">' + steps + '</ol></div>';
     const ms = (LG.D.talks && LG.D.talks[t.fid]) || [];
     const chip = v => v && !NOISE[v] ? '<span class="lg-chip">' + esc(v) + '</span>' : '';   // 「その他」「関係なし」は出さない（2026-11-28）
     if (ms.length) {   // トークの中身（最新20通・2026-11-28 SHUHEY）
@@ -150,7 +154,7 @@
         '<a class="lg-utage" href="' + esc(t.talk_url) + '" target="_blank" rel="noopener noreferrer">UTAGE のトークで全文を見る</a></div>';
     }
     const sb = t.applicant_id && stalls().find(b => b.applicant_id === t.applicant_id);
-    if (sb) { const tc = tacticOf(sitOf(sb)); h += '<div class="lg-stallbar"><b>🚦 止まっています</b><span>' + esc(sb.title) + '</span>' + (tc && tc.on ? '<small>作戦「' + esc(tc.name) + '」' + (sb.due_at && sb.detail !== 'nostrat' ? '・期限 ' + esc(dlJa(sb.due_at)) : '') + '</small>' : '<small>作戦がまだです。「止まった」タブで打ち込めます</small>') + '</div>'; }
+    if (sb) { const tc = tacticOf(sitOf(sb)); h += '<div class="lg-stallbar"><b>🚦 止まっています</b><span>' + esc(sb.title) + '</span>' + (tc && tc.on ? '<small>作戦「' + esc(tc.name) + '」' + (sb.due_at && sb.detail !== 'nostrat' && !noDl(tc) ? '・期限 ' + esc(dlJa(sb.due_at)) : '') + '</small>' : '<small>作戦がまだです。「止まった」タブで打ち込めます</small>') + '</div>'; }
     h += viewDraft(t);
     if (canSend() && !t.sending && t.flag !== 'done') h += '<label class="lg-direct"><span class="hint">直接返信（自分のことばで。送った文もスキルの材料に）</span><textarea id="lgDirect" rows="2" maxlength="1000" placeholder="お名前は ◯◯ と書けば、送るときに入ります"></textarea><button type="button" class="go" data-lg-direct="' + esc(t.fid) + '">送る</button></label>';
     return h;
@@ -186,7 +190,7 @@
         row('止', '自動返信', m.muted === '1' ? '止めています' : '動いています');
       const s = LG.D.summaries && LG.D.summaries[m.applicant_id];
       if (s) h += '<div class="lg-sum sm"><div><small>心配</small><b>' + esc(s.worry) + '</b></div><div><small>温度</small><b>' + esc(s.temp) + '</b></div><div><small>約束</small><b>' + esc(s.promise) + '</b></div></div>';
-      h += '<button type="button" class="go" data-go-meet="' + esc(m.applicant_id) + '">Sales GO! でこの面談を開く</button><div class="note">日程の変更・キャンセル・担当の変更は、面談カードで（予定を変えるのは Sales GO! だけ）</div>';
+      h += '<button type="button" class="go" data-go-meet="' + esc(m.applicant_id) + '" data-from="line">📋 面談カードを開く</button><div class="note">日程の変更・キャンセル・担当の変更は、面談カードで（予定を変えるのは Sales GO! だけ）</div>';
     } else {
       h += row('面', '面談', 'まだ予約がありません') + '<div class="note">日時の希望が届いていたら「依頼」に出ます。予約は Sales GO! の「UTAGEに無い予約を登録」から</div>';
     }
@@ -218,13 +222,14 @@
     const S = stalls(), cl = S.filter(b => b.kind === 'close');
     let h = '<div class="sec-h"><h2>止まったお客様</h2><span class="hint">期限をつけて「待つ」を終わらせる</span></div>' +
       '<div class="lg-why">期限のない連絡だと、お客様も急がず、こちらも締め切れずに<b>ずっと残ります</b>。状況ごとに作戦を1回打ち込めば、次から同じ状況の方に<b>期限つきの案</b>が出ます。期限が来て返事がなければ、作戦どおり<b>自動でキャンセル</b>にします。</div>';
-    if (cl.length) h += '<div class="sec-h"><h2>⏰ 期限が来た <span class="lg-cnt">' + cl.length + '</span></h2><span class="hint">返事がなければ、作戦どおり自動で締めます</span></div>' + cl.map(b => {
+    if (cl.length) h += '<div class="sec-h"><h2>⏰ 締めるお客様 <span class="lg-cnt">' + cl.length + '</span></h2><span class="hint">期限が来た方・お礼を送った方を、作戦どおり自動で締めます</span></div>' + cl.map(b => {
       const m = b.applicant_id ? meetingById(b.applicant_id) : null;
+      const ty = sitOf(b) === 'price_decline';
       if (/^auto/.test(b.detail)) return '<div class="lg-br lg-close auto"><div class="r1"><span class="ic">' + (b.detail === 'auto' ? '✅' : '⏳') + '</span><b>' + esc(whoName(b.applicant_id)) + '</b>' + (isAdmin() && b.member ? '<span class="lg-chip">担当 ' + esc(b.member) + '</span>' : '') + '</div><div>' + esc(b.title) + '</div>' +
         '<div class="note">作戦どおり、お客様には何も送らずに UTAGE の予約をキャンセルにしました（Sales GO! のキャンセルと同じ流れ）。もう一度受けたいと連絡が来たら、ふつうに予約を取り直せます</div></div>';
-      const act = b.detail === 'cancel' && m ? '<button type="button" class="go undo" data-lg-cancel="' + esc(b.applicant_id) + '">この面談をキャンセルにする</button><div class="note">お客様への連絡は作戦の文で済んでいます。押すと Sales GO! のキャンセルと同じ流れです</div>'
+      const act = b.detail === 'cancel' && m ? '<button type="button" class="go undo" data-lg-cancel="' + esc(b.applicant_id) + '">この面談をキャンセルにする</button><div class="note">お客様への連絡は' + (ty ? 'お礼の文' : '作戦の文') + 'で済んでいます。押すと Sales GO! のキャンセルと同じ流れです</div>'
         : '<div class="note">作戦は「担当に任せる」です。UTAGE のトークで最後のひと声をかけるか、面談カードで結果を決めてください</div>' + (m ? '<button type="button" class="go second" data-go-meet="' + esc(b.applicant_id) + '">面談カードを開く</button>' : '');
-      return '<div class="lg-br lg-close"><div class="r1"><span class="ic">⏰</span><b>' + esc(whoName(b.applicant_id)) + '</b>' + (isAdmin() && b.member ? '<span class="lg-chip">担当 ' + esc(b.member) + '</span>' : '') + '</div><div>' + esc(b.title) + '</div>' + act + '</div>';
+      return '<div class="lg-br lg-close"><div class="r1"><span class="ic">' + (ty ? '🙏' : '⏰') + '</span><b>' + esc(whoName(b.applicant_id)) + '</b>' + (isAdmin() && b.member ? '<span class="lg-chip">担当 ' + esc(b.member) + '</span>' : '') + '</div><div>' + esc(b.title) + '</div>' + act + '</div>';
     }).join('');
     const tacs = (LG.D.tactics && LG.D.tactics.length) ? LG.D.tactics : SITS.map(([key, label]) => ({ key, label, on: false }));
     h += '<div class="lg-stall-grid">' + tacs.map(tc => {
@@ -235,17 +240,18 @@
       let c = '<article class="lg-sit' + (tc.on ? ' on' : '') + '"><div class="r1"><h3>' + esc(label) + '</h3><span class="lg-cnt' + (ppl.length ? '' : ' z') + '">' + ppl.length + '人</span></div><div class="chips2">' + st + '</div>' +
         (tc.hint ? '<div class="lg-mini">' + esc(tc.hint) + '</div>' : '');
       if (tc.text) c += '<div class="lg-plan"><div class="r"><small>作戦</small><b>' + esc(tc.name || '') + '</b></div>' + (tc.goal ? '<div class="r"><small>ねらい</small><span>' + esc(tc.goal) + '</span></div>' : '') +
-        '<div class="r"><small>期限</small><span>' + ((+tc.days || 0) === 0 ? 'その日' : (+tc.days) + '日後') + 'の ' + esc(tc.hour || 21) + '時まで</span></div><div class="r"><small>期限が来たら</small><span>' + esc(CLOSE[tc.close] || CLOSE.hand) + '</span></div>' +
+        (noDl(tc) ? '<div class="r"><small>いつ</small><span>「難しそう」が届いたら、すぐ（3時間以内）</span></div><div class="r"><small>送ったあと</small><span>' + esc(AFTER[tc.close] || AFTER.cancel) + '</span></div>'
+          : '<div class="r"><small>期限</small><span>' + ((+tc.days || 0) === 0 ? 'その日' : (+tc.days) + '日後') + 'の ' + esc(tc.hour || 21) + '時まで</span></div><div class="r"><small>期限が来たら</small><span>' + esc(CLOSE[tc.close] || CLOSE.hand) + '</span></div>') +
         '<details class="lg-txt"' + (LG.D.admin && !tc.on ? ' open' : '') + '><summary>送る文を見る（見本）</summary><div class="lg-bub"><p>' + esc(fillSample(tc.text, tc.days, tc.hour)) + '</p><time>見本</time></div></details>' +
         (tc.on && (tc.lv || 1) < 3 ? '<div class="hint">あと <b>' + esc(tc.next || '—') + '回</b> 直さずに送れたら Lv' + ((tc.lv || 1) + 1) + '。Lv3＋SHUHEYのOKで、自動で送れるように</div>' : '') +
         (tc.on && tc.lv === 3 ? '<div class="hint">' + (tc.auto ? '🤖 自動で送ります（夜・直前の送信・状態の変化は見張りが止めます）' : 'Lv3 です。作戦を直す から「自動で送る」をオンにできます') + '</div>' : '') + '</div>';
       c += LG.D.admin ? '<button type="button" class="go' + (tc.on ? ' second' : '') + '" data-lg-tedit="' + esc(key) + '">' + (tc.saved ? '作戦を直す' : '✍️ 作戦を打ち込む') + '</button>'
-        : (tc.on ? '' : '<div class="note">作戦は SHUHEY が決めます。それまでは UTAGE のトークで、期限つきのひと声を</div>');
+        : (tc.on ? '' : '<div class="note">作戦は SHUHEY が決めます。それまでは UTAGE のトークで、' + (noDl(tc) ? 'お礼のひと声を' : '期限つきのひと声を') + '</div>');
       if (ppl.length) c += '<div class="lg-ppl">' + ppl.map(b => {
-        const lab = b.detail === 'draft' ? '<span class="lg-chip f-ai">案あり</span>' : b.detail === 'wait' ? '<span class="lg-chip f-none">期限まち ' + esc(dlJa(b.due_at)) + '</span>' : '<span class="lg-chip f-guard">作戦まち</span>';
+        const lab = b.detail === 'draft' ? '<span class="lg-chip ' + (key === 'price_decline' ? 'f-thanks">お礼の案あり' : 'f-ai">案あり') + '</span>' : b.detail === 'wait' ? '<span class="lg-chip f-none">期限まち ' + esc(dlJa(b.due_at)) + '</span>' : '<span class="lg-chip f-guard">作戦まち</span>';
         const m = b.applicant_id ? meetingById(b.applicant_id) : null;
         const btn = b.detail === 'draft' && th(b.fid) ? '<button type="button" class="go" data-lg-open="' + esc(b.fid) + '">案を見て送る</button>' : th(b.fid) ? '<button type="button" class="go second" data-lg-open="' + esc(b.fid) + '">トーク</button>'
-          : m ? '<button type="button" class="go second" data-go-meet="' + esc(b.applicant_id) + '">面談</button>' : '';
+          : m ? '<button type="button" class="go second" data-go-meet="' + esc(b.applicant_id) + '" data-from="line">面談カード</button>' : '';
         return '<div class="lg-p"><div class="t"><b>' + esc(whoName(b.applicant_id)) + '</b><span>' + (m ? '面談 ' + esc(mdt(m.manual_new_start || m.start)) : '') + (isAdmin() && b.member ? '・担当 ' + esc(b.member) : '') + '</span>' + lab + '</div>' + btn + '</div>';
       }).join('') + '</div>';
       else c += '<div class="note">いまは止まっている方はいません 🎉</div>';
@@ -257,38 +263,40 @@
   }
 
   function viewTacticEdit(tc, label, n) {
-    const days = tc.days == null ? 2 : +tc.days, hour = +tc.hour || 21, close = tc.close || 'hand', text = tc.text || '';
+    const nd = noDl(tc), days = tc.days == null ? 2 : +tc.days, hour = +tc.hour || 21, close = tc.close || (nd ? 'cancel' : 'hand'), text = tc.text || '';
+    const CL = nd ? AFTER : CLOSE;
     const opt = (v, cur, lab) => '<option value="' + v + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + lab + '</option>';
     return '<article class="lg-sit edit"><div class="r1"><h3>' + esc(label) + '</h3><span class="lg-cnt' + (n ? '' : ' z') + '">' + n + '人</span></div>' +
       '<div class="lg-form"><label><span>作戦の名前</span><input id="lgTName" maxlength="30" value="' + esc(tc.name || '') + '" placeholder="例：期限つきで、もう一度えらんでもらう"></label>' +
       '<label><span>ねらい（どうなってほしいか）</span><input id="lgTGoal" maxlength="100" value="' + esc(tc.goal || '') + '" placeholder="例：期限までに「受け直す／見送る」を決めてもらう"></label>' +
       '<label><span>送る文</span><textarea id="lgTText" rows="8" maxlength="800">' + esc(text) + '</textarea></label>' +
-      '<div class="lg-ins"><button type="button" data-lg-ins="◯◯">＋ お名前（◯◯）</button><button type="button" data-lg-ins="{期限}">＋ 期限</button><button type="button" data-lg-ins="\n① \n② ">＋ 選択肢①②</button></div>' +
-      '<div class="lg-row2"><label><span>期限</span><select id="lgTDays">' + [0, 1, 2, 3, 5, 7].map(d => opt(d, days, d ? d + '日後' : 'その日')).join('') + '</select></label>' +
-      '<label><span>時刻</span><select id="lgTHour">' + [12, 15, 18, 20, 21].map(x => opt(x, hour, x + '時まで')).join('') + '</select></label></div>' +
-      '<fieldset class="lg-radio"><legend>期限までに返事がなければ</legend>' + Object.keys(CLOSE).map(k => '<label><input type="radio" name="lgTClose" value="' + k + '"' + (close === k ? ' checked' : '') + '> ' + CLOSE[k] + '</label>').join('') + '</fieldset>' +
+      '<div class="lg-ins"><button type="button" data-lg-ins="◯◯">＋ お名前（◯◯）</button>' + (nd ? '' : '<button type="button" data-lg-ins="{期限}">＋ 期限</button><button type="button" data-lg-ins="\n① \n② ">＋ 選択肢①②</button>') + '</div>' +
+      (nd ? '<div class="lg-why">この作戦に<b>期限はありません</b>。「難しそう」への返事なので、届いてから3時間以内に送ります（それを過ぎたら、見張りが止めて「遅れたおわび」に直してから送れます）。</div>'
+        : '<div class="lg-row2"><label><span>期限</span><select id="lgTDays">' + [0, 1, 2, 3, 5, 7].map(d => opt(d, days, d ? d + '日後' : 'その日')).join('') + '</select></label>' +
+          '<label><span>時刻</span><select id="lgTHour">' + [12, 15, 18, 20, 21].map(x => opt(x, hour, x + '時まで')).join('') + '</select></label></div>') +
+      '<fieldset class="lg-radio"><legend>' + (nd ? 'お礼を送ったあと' : '期限までに返事がなければ') + '</legend>' + Object.keys(CL).map(k => '<label><input type="radio" name="lgTClose" value="' + k + '"' + (close === k ? ' checked' : '') + '> ' + CL[k] + '</label>').join('') + '</fieldset>' +
       '<label class="lg-sw"><input type="checkbox" id="lgTOn"' + (tc.on || !tc.saved ? ' checked' : '') + '> <span><b>この作戦を使う</b>　同じ状況の方に、この文で案を出す（送るのは人が押したとき）</span></label>' +
       '<label class="lg-sw"><input type="checkbox" id="lgTAuto"' + (tc.auto ? ' checked' : '') + '> <span><b>Lv3 になったら自動で送る</b>　20回つづけて直しなし＋SHUHEYのOKのあとだけ。それまでは案のまま</span></label>' +
-      '<div class="lg-prev"><small>お客様にはこう届きます（見本）</small><div class="lg-bub"><p id="lgTPrev">' + esc(fillSample(text, days, hour)) + '</p><time>見本</time></div><div class="hint" id="lgTWarn">' + (text.indexOf('{期限}') < 0 ? '⚠️ {期限} が入っていません。期限つきの連絡にするため、入れてください' : '') + '</div></div>' +
-      '<div class="lg-btns"><button type="button" class="go" data-lg-tsave="' + esc(tc.key) + '">この作戦で入れる</button><button type="button" class="go second" data-lg-tcancel="1">やめる</button></div>' +
+      '<div class="lg-prev"><small>お客様にはこう届きます（見本）</small><div class="lg-bub"><p id="lgTPrev">' + esc(fillSample(text, days, hour)) + '</p><time>見本</time></div><div class="hint" id="lgTWarn">' + (!nd && text.indexOf('{期限}') < 0 ? '⚠️ {期限} が入っていません。期限つきの連絡にするため、入れてください' : '') + '</div></div>' +
+      '<div class="lg-btns"><button type="button" class="go" data-lg-tsave="' + esc(tc.key || '') + '">この作戦で入れる</button><button type="button" class="go second" data-lg-tcancel="1">やめる</button></div>' +
       '<div class="note">入れても、お客様には何も送りません。次の見回り（1分ほど）から案が出ます</div></div></article>';
   }
   function tacticForm() {
     const v = id => (document.getElementById(id) || {}).value || '';
     const r = document.querySelector('input[name="lgTClose"]:checked');
-    return { name: v('lgTName').trim(), goal: v('lgTGoal').trim(), text: v('lgTText'), days: +v('lgTDays'), hour: +v('lgTHour'), close: r ? r.value : 'hand',
+    return { name: v('lgTName').trim(), goal: v('lgTGoal').trim(), text: v('lgTText'), days: +v('lgTDays') || 0, hour: +v('lgTHour') || 21, close: r ? r.value : 'hand',
       on: !!(document.getElementById('lgTOn') || {}).checked, auto: !!(document.getElementById('lgTAuto') || {}).checked };
   }
   document.addEventListener('input', e => {
     if (!e.target.closest || !e.target.closest('.lg-sit.edit')) return;
     const f = tacticForm(), p = document.getElementById('lgTPrev'), w = document.getElementById('lgTWarn');
     if (p) p.textContent = fillSample(f.text, f.days, f.hour);
-    if (w) w.textContent = f.text.indexOf('{期限}') < 0 ? '⚠️ {期限} が入っていません。期限つきの連絡にするため、入れてください' : '';
+    if (w) w.textContent = !noDl(tacticOf(LG.edit) || { key: LG.edit }) && f.text.indexOf('{期限}') < 0 ? '⚠️ {期限} が入っていません。期限つきの連絡にするため、入れてください' : '';
   });
   async function saveTactic(key) {
     const f = tacticForm();
     if (f.on && !f.text.trim()) { toast('送る文を書いてください'); return; }
-    if (f.on && f.text.indexOf('{期限}') < 0) { toast('送る文に {期限} を入れてください'); return; }
+    if (f.on && !noDl(tacticOf(key) || { key }) && f.text.indexOf('{期限}') < 0) { toast('送る文に {期限} を入れてください'); return; }
     const j = await api('line_tactic', Object.assign({ client_id: cid('tc'), tkey: key }, f));
     if (!j.ok) { toast(errMsg(j)); return; }
     const t = tacticOf(key);
@@ -328,7 +336,8 @@
     if (history.state && history.state.lg) { history.back(); return; }
     LG.showing = false; view(); window.scrollTo(0, 0);
   }
-  window.addEventListener('popstate', () => { if (LG.showing) { LG.showing = false; if (TAB === 'line') { view(); window.scrollTo(0, 0); } } });
+  // 面談カードから戻ってきたとき（state.lg）は、トークのまま（Sales GO!-012）
+  window.addEventListener('popstate', () => { if (LG.showing && !(history.state && history.state.lg)) { LG.showing = false; if (TAB === 'line') { view(); window.scrollTo(0, 0); } } });
 
   // ---- 右へスワイプで一覧にもどる（スマホ・2026-11-28 SHUHEY） ----
   const SW = { on: false, x: 0, y: 0, dx: 0, el: null, lock: '' };
@@ -428,7 +437,10 @@
     const dl2 = (() => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2, 21); return (d.getMonth() + 1) + '/' + d.getDate() + '（' + WD[d.getDay()] + '）21時'; })();
     const TC1 = '◯◯様\nご予約いただいていた面談のお時間が過ぎてしまいましたが、大丈夫でしたか？\nお忙しい中だったと思います😊\n\nもしまだ受けてみたいお気持ちがあれば、\n① 日程をえらび直す\n② 今回は見送る\nのどちらか、番号だけで大丈夫なので{期限}までに返していただけますか？\n\n期限までにご連絡がなければ、いったん今回のご予約は締め切らせていただきますね。';
     const TC2 = '◯◯様\n本日の面談、お時間が合わなかったでしょうか？\nご都合が悪くなることもありますよね、気にしないでください😊\n\n{期限}までに「日程をえらび直したい」とひとこと返していただければ、新しい日時をご案内します。\nご連絡がなければ、今回のご予約は締め切らせていただきます。';
+    const TC4 = '◯◯様\nお返事いただき、ありがとうございます！\n事前にしっかりご検討いただけて、こちらとしても大変ありがたく思っております。\n\n今回のご予約は、こちらで締めさせていただきますね。直前など、まったくお気になさらないでください😊\n\nもしこれから、ご状況やご予算が整ったタイミングで「また話を聞いてみたい」と思われたときは、いつでもこのLINEにご連絡ください。\n◯◯様のこれからを、心から応援しております！';
     const threads = [
+      T({ fid: 'Ufdemo13', applicant_id: 'demo13', last_at: at(0, 12, 50), summary: '値段をお伝えしたら「難しそう」と返事。お礼でしめくくる案です（予算的に難しそうなのでキャンセルしたい）', intent: 'お断り', flag: 'ai', stage: 'ロードマップ面談・ヒアリング済',
+        draft_id: 'tc:price_decline:demo13:x', draft_skill: '作戦：お礼で気持ちよくしめくくる', draft_lv: '1', draft_next: '8', draft_text: TC4 }),
       T({ fid: 'Ufdemo03', applicant_id: 'demo03', last_at: at(0, 12, 41), summary: '今夜のZoom、スマホからでも入れますか？', intent: '入室・接続', flag: 'ai', stage: 'ロードマップ面談', draft_id: 'd1', draft_skill: '入室・接続', draft_lv: '2', draft_next: '3',
         draft_text: '◯◯様\nご連絡ありがとうございます！スマホからでも大丈夫です😊\nZoomのアプリを入れておいていただくと、20時になったら案内のリンクを押すだけで入れます。\n分からないことがあれば、いつでもこのLINEで聞いてくださいね！' }),
       T({ fid: 'Ufdemo11', applicant_id: 'demo11', last_at: at(-1, 21, 12), summary: '日程を少し後ろにずらせますか？', intent: '日程変更したい', flag: 'guard', stage: 'ロードマップ面談', guard_why: '最後の連絡から15.8時間・夜をまたいでいる', draft_id: 'd2', draft_skill: '日程変更したい', draft_lv: '3',
@@ -449,6 +461,7 @@
       bridges: [
         { id: 'bk:demo', kind: 'booking', applicant_id: '', fid: 'Ufdemo99', member: me, title: '希望の日時が届きました', detail: '12/3の14時か、12/4の夜はどうですか？', due_at: at(0, 11, 30), status: 'open' },
         { id: 'cx:demo', kind: 'cancel', applicant_id: 'demo11', fid: 'Ufdemo11', member: me, title: '見送りの連絡がありました。この面談をキャンセルにしますか', detail: '今回はローンが通らず見送ります', due_at: at(0, 10, 20), status: 'open' },
+        { id: 'st:tc:price_decline:demo13:x', kind: 'stalled', applicant_id: 'demo13', fid: 'Ufdemo13', member: me, title: '値段をお伝えしたら「難しそう」と返事', detail: 'draft', due_at: at(0, 12, 50), draft_id: 'tc:price_decline:demo13:x', status: 'open' },
         { id: 'st:tc:noshow_nohearing:demo01:x', kind: 'stalled', applicant_id: 'demo01', fid: 'Ufdemo01', member: me, title: '面談の時間を過ぎた・ヒアリングも未', detail: 'draft', due_at: at(2, 21), draft_id: 'tc:noshow_nohearing:demo01:x', status: 'open' },
         { id: 'cl:tc:noshow:demo12:x', kind: 'close', applicant_id: 'demo12', fid: 'Ufdemo12', member: me, title: '期限（' + (() => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 21); return (d.getMonth() + 1) + '/' + d.getDate() + '（' + WD[d.getDay()] + '）21時'; })() + '）までに返事が無かったので、自動でキャンセルにしました', detail: 'auto', due_at: at(-1, 21), status: 'open' },
         ...(isAdmin() ? [{ id: 'st:tc:noshow:demo21:x', kind: 'stalled', applicant_id: 'demo21', fid: 'Ufdemo21', member: 'RYO', title: '面談の時間を過ぎた・参加したか分からない', detail: 'wait', due_at: at(1, 21), status: 'open' }] : []),
@@ -467,8 +480,13 @@
           name: '参加できたかを1タップで聞く', goal: '来られなかった方に気まずさなく戻ってきてもらう。期限で締める', text: TC2, days: 2, hour: 21, close: 'cancel', lv: 3, next: 0, used: 21 },
         { key: 'hearing_late', label: '面談が24時間以内なのに、ヒアリングが未', hint: 'このままだと面談ができない。今日中の期限で背中を押す', saved: false, on: false, auto: false,
           name: '今日中の期限でヒアリングをお願いする', goal: '面談をムダにしない。間に合わなければ日程を変える',
-          text: '◯◯様\n面談の前に、ヒアリングシートのご回答をお願いしております🙏\nあなたに合ったお話をするための大事なシートなので、{期限}までにご回答いただけますか？\n\n間に合わなさそうでしたら、遠慮なく日程の変更もできますので、ひとこと返してくださいね。', days: 0, hour: 21, close: 'hand', lv: 1 }],
+          text: '◯◯様\n面談の前に、ヒアリングシートのご回答をお願いしております🙏\nあなたに合ったお話をするための大事なシートなので、{期限}までにご回答いただけますか？\n\n間に合わなさそうでしたら、遠慮なく日程の変更もできますので、ひとこと返してくださいね。', days: 0, hour: 21, close: 'hand', lv: 1 },
+        { key: 'price_decline', label: '値段をお伝えしたら「難しそう」と返事', hint: '無職・パートの方に、面談の前に値段と規模感をお伝えした。それでも難しいと返ってきたので、お礼で気持ちよくしめくくる', saved: true, on: true, auto: false, deadline: false,
+          name: 'お礼で気持ちよくしめくくる', goal: '正直に返してくれたことに感謝を返す。ドアは開けたまま、予約はこちらで締める', text: TC4, days: 0, hour: 21, close: 'cancel', lv: 1, next: 8, used: 2 }],
       talks: {
+        Ufdemo13: [['out', -1, 18, 0, 'ご予約ありがとうございます！個別ロードマップ面談、楽しみにしています😊'], ['in', 0, 7, 33, 'どれくらい稼げるのか、目安を知りたいです！'],
+          ['out', 0, 8, 50, '◯◯さん おはようございます！面談のお時間を有意義なものにするため、事前に1点だけ大切なご案内です。受講費用は、Lightプラン 125万円（税込）〜 となっております。それでも挑戦してみたい！というお気持ちがあれば、ぜひお話ししましょう'],
+          ['in', 0, 12, 50, '費用感について、お返事ありがとうございます！予算と検討し、難しそうなのでキャンセルさせていただいてもよろしいでしょうか？直前になってしまいすみません。']].map(m => ({ dir: m[0], at: at(m[1], m[2], m[3]), text: m[4], kind: 'text' })),
         Ufdemo03: [['out', -1, 20, 0, 'ご予約ありがとうございます！明日20時からのロードマップ面談、Zoomでお待ちしています😊'], ['in', -1, 20, 12, 'よろしくお願いします！'], ['out', 0, 7, 30, '【本日20時】面談のご案内です。時間になったらこちらのリンクから入ってください'],
           ['in', 0, 12, 40, '今夜のZoom、スマホからでも入れますか？'], ['in', 0, 12, 41, '［スタンプ］', 'sticker']].map(m => ({ dir: m[0], at: at(m[1], m[2], m[3]), text: m[4], kind: m[5] || 'text' })),
         Ufdemo98: [['out', -2, 18, 0, '友だち追加ありがとうございます！無料セミナーのご案内です'], ['in', 0, 9, 15, 'はじめまして。いま海外に住んでいます'],

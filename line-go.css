@@ -258,3 +258,13 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 }
 .lg-txt summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--head); padding: 4px 0; }
 .lg-close.auto { border-color: var(--lg-green); box-shadow: none; background: var(--lg-greenbg); }
+
+/* その人の面談カードへ直接（Sales GO!-012・2026-11-29 SHUHEY「LINEから面談の一覧に飛んで探すのがめんどくさい」） */
+.lg-card-go { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 6px 12px 6px 14px; border: 2px solid var(--yellow); border-radius: 999px;
+  background: var(--yellow); color: #031147; font-size: 14px; font-weight: 900; white-space: nowrap; cursor: pointer; }
+.lg-card-go span { font-size: 20px; line-height: 1; margin-top: -2px; }
+.lg-stage-row { margin-top: 6px; }
+/* 値段のあとの「難しそう」（期限のない作戦）の札 */
+.lg-chip.f-thanks { background: #fff1d6; color: #8a5300; }
+:root[data-theme="dark"] .lg-chip.f-thanks { background: #3a2a0c; color: #ffd27a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lg-chip.f-thanks { background: #3a2a0c; color: #ffd27a; } }
