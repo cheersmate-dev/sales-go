@@ -216,8 +216,7 @@
 
   function viewStall() {
     const S = stalls(), cl = S.filter(b => b.kind === 'close');
-    let h = '<div class="sec-h"><h2>止まったお客様</h2><span class="hint">期限をつけて「待つ」を終わらせる</span></div>' +
-      '<div class="lg-why">期限のない連絡だと、お客様も急がず、こちらも締め切れずに<b>ずっと残ります</b>。状況ごとに作戦を1回打ち込めば、次から同じ状況の方に<b>期限つきの案</b>が出ます。期限が来て返事がなければ、作戦どおり<b>自動でキャンセル</b>にします。</div>';
+    let h = '<div class="sec-h"><h2>止まったお客様</h2><span class="hint">期限つきで締める</span></div>';
     if (cl.length) h += '<div class="sec-h"><h2>⏰ 期限が来た <span class="lg-cnt">' + cl.length + '</span></h2><span class="hint">返事がなければ、作戦どおり自動で締めます</span></div>' + cl.map(b => {
       const m = b.applicant_id ? meetingById(b.applicant_id) : null;
       if (/^auto/.test(b.detail)) return '<div class="lg-br lg-close auto"><div class="r1"><span class="ic">' + (b.detail === 'auto' ? '✅' : '⏳') + '</span><b>' + esc(whoName(b.applicant_id)) + '</b>' + (isAdmin() && b.member ? '<span class="lg-chip">担当 ' + esc(b.member) + '</span>' : '') + '</div><div>' + esc(b.title) + '</div>' +
@@ -233,10 +232,9 @@
       if (LG.edit === key) return viewTacticEdit(tc, label, ppl.length);
       const st = tc.on ? '<span class="lg-chip f-auto">作戦オン</span><span class="lg-lv l' + (tc.lv || 1) + '">Lv' + (tc.lv || 1) + ' ' + LV[tc.lv || 1] + '</span>' : tc.saved ? '<span class="lg-chip f-none">作戦オフ</span>' : '<span class="lg-chip f-guard">作戦がまだ</span>';
       let c = '<article class="lg-sit' + (tc.on ? ' on' : '') + '"><div class="r1"><h3>' + esc(label) + '</h3><span class="lg-cnt' + (ppl.length ? '' : ' z') + '">' + ppl.length + '人</span></div><div class="chips2">' + st + '</div>' +
-        (tc.hint ? '<div class="lg-mini">' + esc(tc.hint) + '</div>' : '');
-      if (tc.text) c += '<div class="lg-plan"><div class="r"><small>作戦</small><b>' + esc(tc.name || '') + '</b></div>' + (tc.goal ? '<div class="r"><small>ねらい</small><span>' + esc(tc.goal) + '</span></div>' : '') +
+        '';
+      if (tc.text) c += '<div class="lg-plan"><div class="r"><small>作戦</small><b>' + esc(tc.name || '') + '</b></div>' +
         '<div class="r"><small>期限</small><span>' + ((+tc.days || 0) === 0 ? 'その日' : (+tc.days) + '日後') + 'の ' + esc(tc.hour || 21) + '時まで</span></div><div class="r"><small>期限が来たら</small><span>' + esc(CLOSE[tc.close] || CLOSE.hand) + '</span></div>' +
-        '<details class="lg-txt"' + (LG.D.admin && !tc.on ? ' open' : '') + '><summary>送る文を見る（見本）</summary><div class="lg-bub"><p>' + esc(fillSample(tc.text, tc.days, tc.hour)) + '</p><time>見本</time></div></details>' +
         (tc.on && (tc.lv || 1) < 3 ? '<div class="hint">あと <b>' + esc(tc.next || '—') + '回</b> 直さずに送れたら Lv' + ((tc.lv || 1) + 1) + '。Lv3＋SHUHEYのOKで、自動で送れるように</div>' : '') +
         (tc.on && tc.lv === 3 ? '<div class="hint">' + (tc.auto ? '🤖 自動で送ります（夜・直前の送信・状態の変化は見張りが止めます）' : 'Lv3 です。作戦を直す から「自動で送る」をオンにできます') + '</div>' : '') + '</div>';
       c += LG.D.admin ? '<button type="button" class="go' + (tc.on ? ' second' : '') + '" data-lg-tedit="' + esc(key) + '">' + (tc.saved ? '作戦を直す' : '✍️ 作戦を打ち込む') + '</button>'
