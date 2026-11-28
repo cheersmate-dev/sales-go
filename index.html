@@ -332,6 +332,11 @@ details.rule .a li { margin: 3px 0; }
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; background: var(--card); color: var(--ink); border-radius: 18px 18px 0 0; padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
   max-height: 90dvh; overflow: auto; transform: translateY(105%); visibility: hidden; transition: transform .26s cubic-bezier(.2,.8,.2,1), visibility 0s linear .26s; }
 .sheet.on { transform: none; visibility: visible; transition: transform .26s cubic-bezier(.2,.8,.2,1); }
+.pv-list { margin: 8px 0 10px; padding-left: 1.2em; font-size: 14px; line-height: 1.65; }
+.pv-list li { margin: 0 0 6px; }
+.pv-list b { color: var(--head); }
+.go.pv-later { background: transparent; color: var(--ink); border-color: var(--line, rgba(127,127,127,.4)); margin-top: 8px; }
+.pv-card { border: 1px solid var(--line, rgba(127,127,127,.3)); border-radius: 12px; padding: 12px; margin: 14px 0 6px; background: var(--card); }
 .sheet h3 { margin: 0 0 4px; font-size: 17px; font-weight: 900; color: var(--head); }
 .sheet .sh-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
 .sheet .x { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; flex: none; }
@@ -492,13 +497,19 @@ const BOT = { msgs: [], open: false };
 
 // ---- 受け口とのやり取り ----
 async function api(action, body = {}, tries = 1) {
-  if (DEMO) return demoApi(action, body);
+  if (DEMO) return pvCheck(await demoApi(action, body), action, body, tries);
   let res;
   try { res = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ action, key: KEY }, body)), redirect: 'follow' }); }
   catch (e) { if (tries > 0) { await sleep(1500); return api(action, body, tries - 1); } return { ok: false, error: 'net' }; }
   let j; try { j = await res.json(); } catch (e) { return { ok: false, error: 'server' }; }
   if (!j.ok && j.error === 'busy' && tries > 0) { await sleep(3000); return api(action, body, tries - 1); }
-  return j;
+  return pvCheck(j, action, body, tries);
+}
+// お客様情報の扱いに今の版で同意していないと、受け口が need_consent で止める → 同意のシートを出し、同意したら1回だけやり直す（GO!シリーズ全体-005）
+async function pvCheck(j, action, body, tries) {
+  if (!j || j.ok || j.error !== 'need_consent' || action === 'consent' || body._pv) return j;
+  if (await pvAsk(j.ver)) return api(action, Object.assign({}, body, { _pv: 1 }), tries);
+  return { ok: false, error: 'need_consent', message: PV.no };
 }
 const ERR = {
   key: 'このURLでは開けません。会社からもらった専用URLで開き直してください。', net: '通信できませんでした。電波のよいところでもう一度。',
@@ -507,6 +518,47 @@ const ERR = {
   state: 'この面談には使えない操作です。画面を更新してください。', input: '入力を確かめてください。'
 };
 const errMsg = j => (j && j.message) || ERR[j && j.error] || ERR.server;
+// ---- お客様情報の扱い（担当さんの同意・版つき。受け口 sgo_privacy.gs の SGO_PV.VER と同じ値・2026-11-29 GO!シリーズ全体-005） ----
+const PV = {
+  ver: '2026-11-29', st: null, wait: null,
+  no: '「お客様情報の扱い」に同意すると使えます。資料タブのいちばん下から読めます。',
+  items: [
+    ['使うのは面談のためだけ', '面談の準備・報告・お客様へのご案内のためだけに使います。ほかの仕事や個人の営業には使いません。'],
+    ['画面の中身は外に出さない', 'スクショやコピーを、社外の人・個人のLINEやSNSに送りません。不具合を送るときは、お客様の名前と連絡先を塗りつぶします。'],
+    ['専用URLは合言葉', '人に渡しません。スマホとPCには画面ロックをかけます。なくした・漏れたかもと思ったら、すぐ運営へ（URLを止めて作り直します）。'],
+    ['AIを使います', '作戦会議・LINEの要約と返信の案づくりに、Anthropic（米国）の AI「Claude」を使います。お客様の名前・メール・電話番号は伏せてから送ります。'],
+    ['見た記録が残ります', 'だれが・いつ・どの面談を開いたかを1年間残します（お客様の情報を守るため）。中身や名前は記録に入れません。'],
+    ['やめたら止まります', '担当をはずれたら専用URLは使えなくなります。お客様の情報を手元（メモ・スクショ）に残している場合は消してください。']
+  ]
+};
+function pvHtml(withBtns) {
+  return '<div class="note">チアーズメイト株式会社がお客様からお預かりしている情報を、担当として扱うときの決まりです（' + esc(PV.ver) + ' 版）。</div>' +
+    '<ol class="pv-list">' + PV.items.map(([h, b]) => '<li><b>' + esc(h) + '</b><br>' + esc(b) + '</li>').join('') + '</ol>' +
+    '<div class="note">わからないこと・困ったことは、運営（info@cheersmate11.com）へ。</div>' +
+    (withBtns ? '<button class="go" type="button" data-pv="yes">同意して始める</button><button class="go pv-later" type="button" data-pv="no">今はやめておく</button>' : '');
+}
+function pvAsk(ver) {
+  if (PV.wait) return PV.wait;   // 2つ同時に断られてもシートは1枚
+  if (ver && ver !== PV.ver) { toast('同意の文が新しくなりました。画面を開き直してください。'); return Promise.resolve(false); }
+  PV.wait = new Promise(done => {
+    openSheet('<div class="sh-top"><h3>お客様情報の扱い</h3></div>' + pvHtml(true), 'pv');
+    PV.done = async ok => {
+      if (ok) {
+        const j = await api('consent', { agree: true, ver: PV.ver });
+        if (!j.ok) { toast(errMsg(j)); ok = false; } else PV.st = j;
+      }
+      closeSheet(); PV.wait = null; PV.done = null; done(ok);
+    };
+  });
+  return PV.wait;
+}
+async function pvLoad() { const j = await api('consent', { get: true }); if (j.ok) { PV.st = j; if (TAB === 'docs') renderDocs(); } }
+function pvCardHtml() {
+  const st = PV.st, on = st && st.agreed;
+  return '<div class="pv-card"><div class="sec-h" style="margin:0"><h2>お客様情報の扱い</h2><span class="hint">' +
+    (on ? esc(String(st.agreed_at || '').slice(0, 10)) + ' に同意ずみ' : st ? (st.off_at ? 'やめています' : 'まだ同意していません') : '') + '</span></div>' +
+    pvHtml(false) + (on ? '<button class="go pv-later" type="button" data-pv="off">同意をやめる</button>' : '<button class="go" type="button" data-pv="agree">読んで同意する</button>') + '</div>';
+}
 const cid = p => p + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 function poll(id, done, n = 0) {
@@ -1469,7 +1521,9 @@ function renderDocs() {
   h += '<div class="sec-h"><h2>よくある質問</h2><span class="hint">' + faq.length + '件</span></div><input type="search" id="faqQ" placeholder="ことばで探す（例：分割）" value="' + esc(FAQ_Q) + '">';
   h += '<div id="faqList">' + faqHtml() + '</div>';
   h += '<div class="note">答えの元は営業Q&A正ナレッジです。ここに無いことは、右下の営業Botに聞いてください。</div>';
+  h += pvCardHtml();
   $('#v-docs').innerHTML = h;
+  if (!PV.st && !PV.loading) { PV.loading = 1; pvLoad(); }
 }
 function faqHtml() {
   const q = FAQ_Q.trim(), list = (D.faq || []).filter(x => !q || (x.q + x.a + (x.tag || '')).indexOf(q) >= 0);
@@ -1582,6 +1636,12 @@ function gate(title, text, paste) {
 // ---- 操作の受け口（1か所でまとめて受ける） ----
 document.addEventListener('click', e => {
   const t = e.target;
+  const pvb = t.closest('[data-pv]'); if (pvb) {
+    const k = pvb.dataset.pv;
+    if (k === 'yes' || k === 'no') { if (PV.done) PV.done(k === 'yes'); return; }
+    if (k === 'agree') { pvAsk(PV.ver).then(ok => { if (ok) { toast('同意しました'); renderDocs(); } }); return; }
+    if (k === 'off') { api('consent', { agree: false }).then(j => { if (j.ok) { PV.st = Object.assign({}, PV.st, j, { agreed: false }); toast('同意をやめました。次に開くときにもう一度聞きます'); renderDocs(); } else toast(errMsg(j)); }); return; }
+  }
   if (t.closest('[data-close]')) { closeSheet(); return; }
   const tb = t.closest('[data-tab]'); if (tb) { showTab(tb.dataset.tab); return; }
   if (t.closest('[data-rules]')) { goRules(); return; }
@@ -1630,7 +1690,7 @@ document.addEventListener('change', e => {
   if (t.dataset.chk != null) CHK[t.dataset.chk] = t.checked;   // 次の面談の進め方のチェック（画面の中だけ・保存しない）
   if (t.dataset.f && REP) { REP.f[t.dataset.f] = t.value; saveDraft(); recheck(); }
 });
-$('#scrim').onclick = closeSheet;
+$('#scrim').onclick = () => { if ($('#sheet').dataset.kind === 'pv' && PV.done) return; closeSheet(); };   // 同意のシートはボタンで答える
 $('#fab').onclick = () => { if (D) openBot(); };
 $('#reload').onclick = () => load(false);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').classList.contains('on')) closeSheet(); });
@@ -1749,6 +1809,13 @@ function demoWill(m, p) {
 function demoApi(action, body) {
   if (!DEMO_D) DEMO_D = demoData();
   const reqId = () => 'demo-' + Math.random().toString(36).slice(2, 9);
+  if (action === 'consent') {   // 見本：?consent=0 で同意のシートから始まる（端末にだけ覚える）
+    if (body.agree === true) { ls.set('demo_pv', PV.ver); return Promise.resolve({ ok: true, ver: PV.ver, agreed: true, agreed_at: stamp(new Date()) + ':00', off_at: '' }); }
+    if (body.agree === false) { ls.del('demo_pv'); return Promise.resolve({ ok: true, ver: PV.ver, agreed: false, off_at: stamp(new Date()) + ':00' }); }
+    const on = ls.get('demo_pv', params.get('consent') === '0' ? '' : PV.ver) === PV.ver;
+    return Promise.resolve({ ok: true, ver: PV.ver, required: true, agreed: on, agreed_at: on ? '2026-11-29 08:00:00' : '', off_at: '' });
+  }
+  if (action === 'me' && params.get('consent') === '0' && ls.get('demo_pv', '') !== PV.ver) return Promise.resolve({ ok: false, error: 'need_consent', ver: PV.ver });
   if (action === 'me') return Promise.resolve(JSON.parse(JSON.stringify(DEMO_D)));
   if (action === 'report') {
     const id = reqId(), r = DEMO_D.meetings.find(x => x.applicant_id === body.applicant_id);
