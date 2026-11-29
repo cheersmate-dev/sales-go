@@ -858,7 +858,7 @@ function card(r) {
   if (r.report === 'done') b += '<span class="badge on">報告済み' + (r.report_summary ? '：' + esc(r.report_summary) : '') + '</span>';
   if (r.plan) b += '<span class="badge on">🗒 作戦会議あり</span>';
   let h = '<div class="card' + (OPEN === id ? ' open' : '') + '" data-id="' + esc(id) + '"><div class="row"><div class="tp"><span class="nm">' + custName(r) + '</span>' +
-    '<span class="when">' + esc(mdt(r.start)) + '</span></div><div class="sub">担当 ' + esc(r.member || '未確認') + '・' + esc(r.stage) + '</div><div class="badges">' + b + '</div>' + prepSummary(r) + '</div><div class="actions">' + prepHtml(r);   // 面談の準備をいちばん上に（2026-11-26 SHUHEY）
+    '<span class="when">' + esc(mdt(r.start)) + '</span></div><div class="sub">担当 ' + esc(r.member || '未確認') + '・' + esc(r.stage) + '</div><div class="badges">' + b + '</div>' + prepSummary(r) + '</div><div class="actions">' + (window.LG ? LG.cardAlert(r) : '') + prepHtml(r);   // 面談の準備をいちばん上に（2026-11-26 SHUHEY）
   const dis = busy ? ' disabled' : '';
   if (window.LG) h += LG.cardLink(r);   // LINE GO! が off のときは今までの「LINEトークを開く」（Sales GO!-007）
   else if (r.talk_url) h += '<div class="act"><a class="go second" style="display:block;text-align:center;text-decoration:none" href="' + esc(r.talk_url) + '" target="_blank" rel="noopener noreferrer">💬 LINEトークを開く（1対1）</a></div>';   // 2026-11-26 SHUHEY

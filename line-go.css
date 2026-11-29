@@ -268,3 +268,22 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .lg-chip.f-thanks { background: #fff1d6; color: #8a5300; }
 :root[data-theme="dark"] .lg-chip.f-thanks { background: #3a2a0c; color: #ffd27a; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lg-chip.f-thanks { background: #3a2a0c; color: #ffd27a; } }
+
+/* キャンセルの行き違い（Sales GO!-013） */
+.lg-band-mx { background: linear-gradient(135deg, #a3121f, #e0313f); box-shadow: 0 6px 18px rgba(224,49,63,.25); }
+.lg-band-mx .lg-band-s { white-space: normal; text-align: right; font-size: 12px; }
+.lg-mx { border: 2px solid #e0313f; background: #fff1f2; color: #5c0a12; border-radius: 14px; padding: 12px; margin: 0 0 10px; display: flex; flex-direction: column; gap: 4px; }
+.lg-mx b { font-size: 15px; color: #b3121f; }
+.lg-mx span { font-size: 13px; line-height: 1.6; }
+.lg-mx small { font-size: 12px; opacity: .8; }
+.lg-mx .go { margin-top: 6px; }
+.lg-mx.done { border-color: #1f9d55; background: #ecfdf3; color: #0b4d2a; }
+.lg-mx.done b { color: #147a41; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lg-mx { background: #3a0d12; color: #ffd9dc; border-color: #ff5a67; }
+  :root:not([data-theme="light"]) .lg-mx b { color: #ff8a93; }
+  :root:not([data-theme="light"]) .lg-mx.done { background: #0d2e1c; color: #c9f5da; border-color: #34c77b; }
+  :root:not([data-theme="light"]) .lg-mx.done b { color: #6fe0a3; } }
+:root[data-theme="dark"] .lg-mx { background: #3a0d12; color: #ffd9dc; border-color: #ff5a67; }
+:root[data-theme="dark"] .lg-mx b { color: #ff8a93; }
+:root[data-theme="dark"] .lg-mx.done { background: #0d2e1c; color: #c9f5da; border-color: #34c77b; }
+:root[data-theme="dark"] .lg-mx.done b { color: #6fe0a3; }

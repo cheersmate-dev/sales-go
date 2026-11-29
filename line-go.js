@@ -28,6 +28,10 @@
   const th = fid => ((LG.D && LG.D.threads) || []).find(t => t.fid === fid);
   const waiting = () => ((LG.D && LG.D.threads) || []).filter(t => WAIT[t.flag] && !t.sending);
   const isStall = b => b.kind === 'stalled' || b.kind === 'close';
+  // キャンセルの行き違い（Sales GO!-013）：LINEでは「キャンセル」と伝えた／言われたのに、UTAGEの予約が「参加予定」のまま。id は mx:予約ID
+  const isMx = b => /^mx:/.test(String(b.id || ''));
+  const mxOpen = () => ((LG.D && LG.D.bridges) || []).filter(b => isMx(b) && b.detail !== 'auto');
+  const mxOf = aid => ((LG.D && LG.D.bridges) || []).find(b => isMx(b) && b.applicant_id === aid) || null;
   const plainBr = () => ((LG.D && LG.D.bridges) || []).filter(b => !isStall(b));
   const stalls = () => ((LG.D && LG.D.bridges) || []).filter(isStall);
   const sitOf = b => { const m = String(b.id || '').match(/^(?:st|cl):tc:([a-z_]+):/); return m ? m[1] : ''; };
@@ -67,7 +71,10 @@
     if (!on() || !LG.D) return '';
     const w = waiting(), br = plainBr(), tk = LG.D.taught, sl = stalls().filter(b => !/^auto/.test(b.detail)), cl = sl.filter(b => b.kind === 'close').length;
     const one = w.find(t => t.flag === 'ai');
-    let h = '<button type="button" class="lg-band" data-lg-go="wait"><span class="lg-band-h"><span>💬 LINEの返事まち</span><b>' + w.length + '<small>件</small></b></span>' +
+    const mx = mxOpen();
+    let h = mx.length ? '<button type="button" class="lg-band lg-band-mx" data-lg-sub="bridge"><span class="lg-band-h"><span>⚠️ キャンセルの行き違い</span><b>' + mx.length + '<small>人</small></b></span>' +
+      '<span class="lg-band-s">LINEでは「キャンセル」なのに予約が生きています。リマインドが届く前に止める →</span></button>' : '';
+    h += '<button type="button" class="lg-band" data-lg-go="wait"><span class="lg-band-h"><span>💬 LINEの返事まち</span><b>' + w.length + '<small>件</small></b></span>' +
       '<span class="lg-band-s">' + (w.length ? '見る →' : 'ゼロです！🎉 いい感じ') + '</span></button>';
     if (one && canSend()) h += '<button type="button" class="lg-one" data-lg-open="' + esc(one.fid) + '"><b>きょうの1件だけ</b><span>AIの案を1通見て押すだけ。30秒で、スキルが1つ育ちます</span>' +
       (tk ? '<small>先週のあなた：教えた ' + (tk.last_week || 0) + '回 → 今週：' + (tk.this_week || 0) + '回</small>' : '') + '</button>';
@@ -84,6 +91,16 @@
     if (!fid) return '';
     return '<div class="act"><button type="button" class="go second" data-lg-open="' + esc(fid) + '">💬 LINE GO! でこの方のトークを開く</button>' +
       '<div class="note"><a href="' + esc(r.talk_url) + '" target="_blank" rel="noopener noreferrer">UTAGE のトークで全文を見る</a></div></div>';
+  }
+  function cardAlert(r) {   // 面談カードのいちばん上に出す赤い札（Sales GO!-013）
+    if (!on() || !r || r.project === '旅キャリ') return '';
+    const b = mxOf(r.applicant_id);
+    if (!b) return '';
+    if (b.detail === 'auto') return '<div class="lg-mx done"><b>✅ 自動でキャンセルにしました</b><span>' + esc(b.title) + '。リマインドは止まりました。お客様には何も送っていません</span></div>';
+    if (b.detail === 'auto_wait') return '<div class="lg-mx"><b>⏳ いま自動でキャンセルにしています</b><span>' + esc(b.title) + '。1分ほどでリマインドが止まります</span></div>';
+    return '<div class="lg-mx"><b>⚠️ キャンセルの行き違い</b><span>' + esc(b.title) + '。このままだとリマインドやZoomの案内が届きます</span>' +
+      (b.detail ? '<small>' + esc(b.detail) + '</small>' : '') +
+      '<button type="button" class="go undo" data-lg-cancel="' + esc(r.applicant_id) + '">この面談をキャンセルにする（リマインドを止める）</button></div>';
   }
   function hasPrep() { return on(); }
   function prepLabel(r) { const s = LG.D && LG.D.summaries && LG.D.summaries[r.applicant_id]; return s ? 'あり' : 'なし'; }
@@ -198,11 +215,14 @@
   }
 
   function viewBridge() {
-    const B = plainBr();
+    const B = plainBr().sort((a, b) => isMx(b) - isMx(a));   // 行き違いをいちばん上に
     const KIND = { booking: ['📅', '予約の依頼'], cancel: ['🙏', 'キャンセルの確認'], followup: ['📝', 'フォローの案'] };
     const cards = B.map(b => {
-      const k = KIND[b.kind] || ['・', b.kind], m = b.applicant_id ? meetingById(b.applicant_id) : null;
-      const act = b.kind === 'booking' ? '<button type="button" class="go" data-lg-ext="1">Sales GO! で予約を登録する</button>'
+      const k = isMx(b) ? ['⚠️', 'キャンセルの行き違い'] : KIND[b.kind] || ['・', b.kind], m = b.applicant_id ? meetingById(b.applicant_id) : null;
+      const act = isMx(b) ? (b.detail === 'auto' ? '<div class="note">✅ 自動でキャンセルにしました。リマインドは止まり、お客様には何も送っていません</div>'
+          : b.detail === 'auto_wait' ? '<div class="note">⏳ 自動でキャンセルにしています（1分ほど）</div>'
+            : m ? '<button type="button" class="go undo" data-lg-cancel="' + esc(b.applicant_id) + '">この面談をキャンセルにする</button><div class="note">UTAGE・カレンダー・顧客マスターがまとめて直り、リマインドが止まります。お客様には何も送りません</div>' : '')
+        : b.kind === 'booking' ? '<button type="button" class="go" data-lg-ext="1">Sales GO! で予約を登録する</button>'
         : b.kind === 'cancel' && m ? '<button type="button" class="go undo" data-lg-cancel="' + esc(b.applicant_id) + '">この面談をキャンセルにする</button><div class="note">お礼の返事は LINE GO! が返しています。面談を消すかは担当が決めます</div>'
           : b.kind === 'followup' && th(b.fid) ? '<button type="button" class="go" data-lg-open="' + esc(b.fid) + '">案を見て送る</button>' : '<div class="note">' + esc(b.due_at ? mdt(b.due_at) + ' に案が入ります' : '') + '</div>';
       return '<div class="lg-br"><div class="r1"><span class="ic">' + k[0] + '</span><b>' + esc(k[1]) + '</b>' + (m ? '<span class="lg-chip">' + esc(m.name ? m.name + ' さん' : custName(m)) + '</span>' : '') +
@@ -458,6 +478,7 @@
       ok: true, mode: params.get('lg') === 'read' ? 'read' : 'send', now: at(0, 13), updated_at: at(0, 12, 59), threads, admin: isAdmin(),
       bridges: [
         { id: 'bk:demo', kind: 'booking', applicant_id: '', fid: 'Ufdemo99', member: me, title: '希望の日時が届きました', detail: '12/3の14時か、12/4の夜はどうですか？', due_at: at(0, 11, 30), status: 'open' },
+        { id: 'mx:demo13', kind: 'cancel', applicant_id: 'demo13', fid: 'Ufdemo13', member: me, title: '11/27 に担当がLINEで「今回の面談はキャンセル」とお伝え済み', detail: '', due_at: at(-2, 17, 26), status: 'open' },
         { id: 'cx:demo', kind: 'cancel', applicant_id: 'demo11', fid: 'Ufdemo11', member: me, title: '見送りの連絡がありました。この面談をキャンセルにしますか', detail: '今回はローンが通らず見送ります', due_at: at(0, 10, 20), status: 'open' },
         { id: 'st:tc:price_decline:demo13:x', kind: 'stalled', applicant_id: 'demo13', fid: 'Ufdemo13', member: me, title: '値段をお伝えしたら「難しそう」と返事', detail: 'draft', due_at: at(0, 12, 50), draft_id: 'tc:price_decline:demo13:x', status: 'open' },
         { id: 'st:tc:noshow_nohearing:demo01:x', kind: 'stalled', applicant_id: 'demo01', fid: 'Ufdemo01', member: me, title: '面談の時間を過ぎた・ヒアリングも未', detail: 'draft', due_at: at(2, 21), draft_id: 'tc:noshow_nohearing:demo01:x', status: 'open' },
@@ -515,5 +536,5 @@
       '<div><small>先週</small><b>' + (tk.last_week || 0) + '</b><span>回</span></div><div><small>今週さばいた連絡</small><b>' + (tk.handled || 0) + '</b><span>通</span></div></div>');
   }
 
-  window.LG = { on, load, syncTab, todayBand, cardLink, hasPrep, prepLabel, prepPane, view, click, demoApi, demoRequest, afterNum, state: LG };
+  window.LG = { on, load, syncTab, todayBand, cardLink, cardAlert, hasPrep, prepLabel, prepPane, view, click, demoApi, demoRequest, afterNum, state: LG };
 })();
