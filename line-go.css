@@ -268,3 +268,6 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .lg-chip.f-thanks { background: #fff1d6; color: #8a5300; }
 :root[data-theme="dark"] .lg-chip.f-thanks { background: #3a2a0c; color: #ffd27a; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lg-chip.f-thanks { background: #3a2a0c; color: #ffd27a; } }
+
+/* 予約なしの札（Sales GO!-014） */
+.lg-chip.nobook { background: transparent; border: 1px solid var(--line); color: var(--sub, var(--ink)); }

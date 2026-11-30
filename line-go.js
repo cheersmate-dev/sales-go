@@ -123,7 +123,7 @@
     const fil = FILTERS.map(([k, n]) => '<button type="button" data-lg-fil="' + k + '" class="' + (LG.fil === k ? 'on' : '') + '">' + n + '<span class="n">' + all.filter(x => k === 'all' || (k === 'wait' ? WAIT[x.flag] : k === 'done' ? /done|auto|none/.test(x.flag) : x.flag === k)).length + '</span></button>').join('');
     const items = list.length ? list.map(x => '<button type="button" class="lg-th' + (x.fid === LG.sel ? ' sel' : '') + '" data-lg-open="' + esc(x.fid) + '">' +
       '<span class="r1"><span class="nm">' + esc(name(x)) + '</span><span class="tm">' + esc(when(x.last_at)) + '</span></span>' +
-      '<span class="last">' + esc(x.summary || '') + '</span><span class="chips2">' + (x.stage ? '<span class="lg-chip ' + stCls(x.stage) + '">' + esc(x.stage) + '</span>' : '') +
+      '<span class="last">' + esc(x.summary || '') + '</span><span class="chips2">' + noBook(x) + (x.stage ? '<span class="lg-chip ' + stCls(x.stage) + '">' + esc(x.stage) + '</span>' : '') +
       '<span class="lg-chip f-' + esc(x.flag) + '">' + (x.sending ? '送る予約に入れました' : esc(FLAG[x.flag] || x.flag)) + '</span>' + (isAdmin() && x.member ? '<span class="lg-chip">担当 ' + esc(x.member) + '</span>' : '') + '</span></button>').join('')
       : '<div class="empty">ここに入る連絡はありません' + (LG.fil === 'wait' ? '。返事まちゼロ！🎉' : '') + '</div>';
     return '<div class="lg-talk' + (LG.showing ? ' showing' : '') + '"><section class="lg-list" aria-label="受信一覧"><div class="chips lg-fil">' + fil + '</div>' + items + '</section>' +
@@ -131,14 +131,20 @@
       '<aside class="lg-side" aria-label="この方のいま">' + (t ? viewFacts(t) : '') + '</aside></div>' +
       (LG.showing ? '<button type="button" class="lg-backfab" data-lg-back="1"><span aria-hidden="true">‹</span> 一覧にもどる' + (waiting().length ? '<small>返事まち ' + waiting().length + '</small>' : '') + '</button>' : '');   // トークからすぐ一覧へ（2026-11-28 SHUHEY）
   }
-  function name(t) { const m = t.applicant_id ? meetingById(t.applicant_id) : null; return m ? (m.name ? m.name + ' さん' : custName(m)) : 'LINEの友だち（予約なし）'; }
+  function booked(t) { return !!(t.applicant_id && meetingById(t.applicant_id)); }
+  function name(t) {   // 予約が無くても UTAGE の LINE 名を出す（Sales GO!-014・2026-11-30 SHUHEY）
+    const m = t.applicant_id ? meetingById(t.applicant_id) : null;
+    if (m) return m.name ? m.name + ' さん' : custName(m);
+    return t.line_name ? t.line_name + ' さん' : 'LINEの友だち（名前を読みこみ中）';
+  }
+  const noBook = t => booked(t) ? '' : '<span class="lg-chip nobook">予約なし</span>';
 
   function viewConv(t) {
     const s = step(t);
     const steps = STEPS.map((n, i) => '<li class="' + (i < s ? 'done' : i === s ? 'cur' : '') + '"><span class="dot">' + (i < s ? '✓' : i + 1) + '</span>' + n + '</li>').join('');
     let h = '<div class="lg-conv-h"><div class="r1"><button type="button" class="lg-back" data-lg-back="1" aria-label="一覧にもどる"><span aria-hidden="true">‹</span> 一覧</button><h2>' + esc(name(t)) + '</h2>' +
       (t.applicant_id && meetingById(t.applicant_id) ? '<button type="button" class="lg-card-go" data-go-meet="' + esc(t.applicant_id) + '" data-from="line">面談カード <span aria-hidden="true">›</span></button>' : '') +   // その人の面談カードへ直接（Sales GO!-012）
-      '</div>' + (t.stage ? '<div class="lg-stage-row"><span class="lg-chip ' + stCls(t.stage) + '">' + esc(t.stage) + '</span></div>' : '') + '<ol class="lg-steps" aria-label="この方の歩み">' + steps + '</ol></div>';
+      '</div>' + (t.stage || !booked(t) ? '<div class="lg-stage-row">' + noBook(t) + (t.stage ? '<span class="lg-chip ' + stCls(t.stage) + '">' + esc(t.stage) + '</span>' : '') + '</div>' : '') + '<ol class="lg-steps" aria-label="この方の歩み">' + steps + '</ol></div>';
     const ms = (LG.D.talks && LG.D.talks[t.fid]) || [];
     const chip = v => v && !NOISE[v] ? '<span class="lg-chip">' + esc(v) + '</span>' : '';   // 「その他」「関係なし」は出さない（2026-11-28）
     if (ms.length) {   // トークの中身（最新20通・2026-11-28 SHUHEY）
@@ -149,7 +155,7 @@
         '</div>' + (t.stop_reason ? '<div class="note">止めた理由：' + esc(t.stop_reason) + '</div>' : '') +
         '<a class="lg-utage" href="' + esc(t.talk_url) + '" target="_blank" rel="noopener noreferrer">もっと前のやり取りは UTAGE のトークで</a></section>';
     } else {
-      h += '<div class="lg-msg"><small>届いた連絡（要約）・' + esc(when(t.last_at)) + (t.count ? '・' + esc(t.count) + '通' : '') + '</small><p>' + esc(t.summary || '（要約なし）') + '</p>' +
+      h += '<div class="lg-msg"><div class="note">これまでのやり取りを読みこみ中です（1〜2分で出ます）</div><small>届いた連絡（要約）・' + esc(when(t.last_at)) + (t.count ? '・' + esc(t.count) + '通' : '') + '</small><p>' + esc(t.summary || '（要約なし）') + '</p>' +
         chip(t.intent) + chip(t.action) + (t.stop_reason ? '<div class="note">止めた理由：' + esc(t.stop_reason) + '</div>' : '') +
         '<a class="lg-utage" href="' + esc(t.talk_url) + '" target="_blank" rel="noopener noreferrer">UTAGE のトークで全文を見る</a></div>';
     }
@@ -446,8 +452,8 @@
       T({ fid: 'Ufdemo10', applicant_id: 'demo10', last_at: at(0, 9, 5), summary: '分割だと月いくらになりますか', intent: 'お金の質問', flag: 'human', stage: 'ロードマップ面談（2回目以降）', stop_reason: 'お金の話は人へ（止めるルール）' }),
       T({ fid: 'Ufdemo08', applicant_id: 'demo08', last_at: at(0, 10, 0), count: '', summary: '面談のフォロー（3日後に連絡）', intent: 'フォロー', flag: 'ai', stage: 'ロードマップ面談', draft_id: 'fu:demo', draft_skill: '面談のあとのフォロー', draft_lv: '1', draft_next: '9',
         draft_text: '◯◯様\n先日は面談のお時間をいただき、ありがとうございました！\nその後、ご検討の中で気になっていることや、もう少し聞いてみたいことはありませんか？\nどんな小さなことでも、このLINEで気軽に送ってくださいね😊' }),
-      T({ fid: 'Ufdemo99', last_at: at(0, 11, 30), summary: '12/3の14時か、12/4の夜はどうですか？', intent: '希望の日時', flag: 'human', stage: 'セミナー参加' }),
-      T({ fid: 'Ufdemo98', last_at: at(0, 9, 17), count: '2', summary: '海外在住なので、何か自分にできることがあるのでは？と思って…', intent: 'その他', action: '関係なし', flag: 'human', stage: '' }),
+      T({ fid: 'Ufdemo99', line_name: 'さくら🌸', last_at: at(0, 11, 30), summary: '12/3の14時か、12/4の夜はどうですか？', intent: '希望の日時', flag: 'human', stage: 'セミナー参加' }),
+      T({ fid: 'Ufdemo98', line_name: 'Yuki', last_at: at(0, 9, 17), count: '2', summary: '海外在住なので、何か自分にできることがあるのでは？と思って…', intent: 'その他', action: '関係なし', flag: 'human', stage: '' }),
       T({ fid: 'Ufdemo07', applicant_id: 'demo07', last_at: at(0, 8, 2), summary: 'リンク届きました！ありがとうございます', intent: '届いたか確認', flag: 'auto', action: '自動で返した（Lv3）', stage: 'ロードマップ面談' }),
       T({ fid: 'Ufdemo01', applicant_id: 'demo01', last_at: at(0, 10), count: '', summary: '止まっています：面談の時間を過ぎた・ヒアリングも未', intent: '作戦', flag: 'ai', stage: '面談時刻を過ぎた（参加状況は未記録）・ヒアリング未',
         draft_id: 'tc:noshow_nohearing:demo01:x', draft_skill: '作戦：期限つきで、もう一度えらんでもらう', draft_lv: '1', draft_next: '7', draft_text: TC1.split('{期限}').join(dl2) }),
