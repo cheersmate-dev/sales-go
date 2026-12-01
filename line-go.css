@@ -271,3 +271,13 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 
 /* 予約なしの札（Sales GO!-014） */
 .lg-chip.nobook { background: transparent; border: 1px solid var(--line); color: var(--sub, var(--ink)); }
+
+/* 送ったばかりの吹き出し（Sales GO!-016・2026-12-01）：送信中は少し薄く、送れなかったら赤い点線 */
+.lg-b.pend.wait p { opacity: .72; }
+.lg-b.pend.wait time { animation: lgPend 1.2s ease-in-out infinite; }
+@keyframes lgPend { 50% { opacity: .45; } }
+.lg-b.pend.ng p { background: #ffe1e1; color: #7a1020; outline: 2px dashed #e5484d; outline-offset: -2px; }
+.lg-b.pend time { text-align: right; line-height: 1.3; }
+.lg-pend-why { align-self: flex-end; max-width: 86%; font-size: 12px; font-weight: 700; color: #fff; background: rgba(160,20,40,.85); padding: 4px 9px; border-radius: 10px; }
+.lg-next { display: block; width: 100%; margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .lg-b.pend.wait time { animation: none; } }

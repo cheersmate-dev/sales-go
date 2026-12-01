@@ -5,7 +5,7 @@
 // index.html のあとで呼ばれる関数だけを置く（D・api・esc などは index.html のもの）。
 (function () {
   'use strict';
-  const LG = { D: null, sub: 'talk', sel: '', fil: 'all', showing: false, err: '', loading: false, late: {}, edit: '' };
+  const LG = { D: null, sub: 'talk', sel: '', fil: 'all', showing: false, err: '', loading: false, late: {}, edit: '', pend: {}, busy: '' };
   const FLAG = { ai: 'AIの案', guard: '送る前に確認', human: '人が見る', hand: '任された', auto: '自動で返した', none: '返事不要', done: '対応済み' };
   const WAIT = { ai: 1, guard: 1, human: 1, hand: 1 };
   const FILTERS = [['all', 'すべて'], ['wait', '返事まち'], ['ai', 'AIの案'], ['guard', '送る前に確認'], ['human', '人が見る'], ['done', '済み']];
@@ -36,6 +36,45 @@
   const threadOfMeeting = r => ((LG.D && LG.D.threads) || []).find(t => t.applicant_id === r.applicant_id) || null;
   const stCls = s => /キャンセル|見送り|失注/.test(s) ? 'lg-st-x' : /セミナー/.test(s) ? 'lg-st-s' : s ? 'lg-st-m' : '';
   const when = s => { const d = parse(s); return d ? (String(s).slice(0, 10) === (D && D.today) ? hm(s) : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm(s)) : ''; };
+
+  // ---- 送った文をすぐトークに出す（Sales GO!-016・2026-12-01 SHUHEY「送ったあとすぐ反映されないのが見づらい」） ----
+  // 押した瞬間に緑の吹き出しを「送信中…」で出す → 見張りを通ったら「送りました」→ Mac mini がトークを書き直したら本物と入れ替える。
+  // 送る道は今までどおり line_decide の1本だけ（見張りを通る）。ここは画面に出すだけ。ページを開き直しても30分は残す（このタブの中だけ）。
+  const PEND_KEY = 'sgo_lg_pend', PEND_MS = 30 * 60 * 1000;
+  try { const v = JSON.parse(sessionStorage.getItem(PEND_KEY) || '{}'); if (v && typeof v === 'object') LG.pend = v; } catch (e) {}
+  function pendSave() { try { sessionStorage.setItem(PEND_KEY, JSON.stringify(LG.pend)); } catch (e) {} }
+  function pendAdd(fid, text) {
+    const p = { id: Math.random().toString(36).slice(2, 9), text: String(text || ''), at: stamp(new Date()), ms: Date.now(), st: 'wait', why: '' };
+    (LG.pend[fid] = LG.pend[fid] || []).push(p); pendSave(); return p;
+  }
+  function pendSet(fid, id, o) { const p = (LG.pend[fid] || []).find(x => x.id === id); if (p) { Object.assign(p, o); pendSave(); } }
+  function pendDrop(fid, id) { LG.pend[fid] = (LG.pend[fid] || []).filter(x => x.id !== id); if (!LG.pend[fid].length) delete LG.pend[fid]; pendSave(); }
+  const squash = s => String(s || '').replace(/\s+/g, '');
+  function sameMsg(m, p) {   // 本物が届いたか：送ったあと（2分の余裕）の自分の吹き出しで、◯◯（名前）以外の文が全部入っている
+    if (m.dir !== 'out') return false;
+    const d = parse(m.at); if (!d || d.getTime() < p.ms - 2 * 60 * 1000) return false;
+    const parts = String(p.text).split('◯◯').map(squash).filter(x => x.length >= 2), body = squash(m.text);
+    return parts.length ? parts.every(x => body.indexOf(x) >= 0) : !!body;
+  }
+  function pendOf(fid, ms) {   // まだ本物が来ていない分だけ返す。来た分・古い分は消す
+    const list = LG.pend[fid]; if (!list) return [];
+    const keep = list.filter(p => Date.now() - p.ms < PEND_MS && !ms.some(m => sameMsg(m, p)));
+    if (keep.length !== list.length) { if (keep.length) LG.pend[fid] = keep; else delete LG.pend[fid]; pendSave(); }
+    return keep;
+  }
+  const sentPend = fid => (LG.pend[fid] || []).some(p => p.st !== 'ng' && Date.now() - p.ms < PEND_MS);
+  const PEND_ST = { wait: '送信中…', ok: '送りました', ng: '送れませんでした' };
+  const pendBubble = p => '<div class="lg-b out pend ' + p.st + '"><p>' + esc(p.text) + '</p><time>' + (p.st === 'ok' ? '✓ ' : p.st === 'ng' ? '✕ ' : '') + esc(PEND_ST[p.st]) +
+    (p.st !== 'wait' ? '<br>' + esc(hm(p.at)) : '') + '</time></div>' + (p.st === 'ng' && p.why ? '<div class="lg-pend-why">' + esc(p.why) + '</div>' : '');
+  function showChat() {   // 送った吹き出しが見える所まで画面を戻す（下の欄で押しても、すぐ目に入るように）
+    const c = document.querySelector('.lg-talk.showing .lg-chat') || document.querySelector('.lg-chat'); if (!c) return;
+    const r = c.getBoundingClientRect(), hd = document.querySelector('header'), top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0, bottom = window.innerHeight - (window.innerWidth < 1000 ? 270 : 120);   // スマホは下の「一覧にもどる」と知らせの上に
+    if (r.bottom > bottom || r.bottom < top + 120) window.scrollBy({ top: r.bottom - bottom, behavior: 'smooth' });
+  }
+  let syncT = [];
+  function syncSoon() {   // 本物のトークを取りにいく（Mac mini は1分おきに書き直すので、すぐ・40秒後・90秒後・3分後）
+    syncT.forEach(clearTimeout); syncT = [0, 40, 90, 180].map(s => setTimeout(() => { if (Object.keys(LG.pend).length) load(); }, s * 1000));
+  }
 
   function step(t) {
     const m = t.applicant_id ? meetingById(t.applicant_id) : null;
@@ -110,7 +149,9 @@
     if (LG.D.mode !== 'send') h += '<div class="box info lg-readonly">いまは<b>見るだけ</b>の段です。返信は UTAGE のトークから。ボタンで送れるようになったら、ここに出ます。</div>';
     h += LG.sub === 'stall' ? viewStall() : LG.sub === 'bridge' ? viewBridge() : LG.sub === 'skills' ? viewSkills() : LG.sub === 'rules' ? viewRules() : viewTalk();
     h += '<div class="note lg-upd">LINE GO! の一覧の更新 ' + esc(LG.D.updated_at ? mdt(LG.D.updated_at) : '未取得') + '（Mac mini が1分おきに書き直します）</div>';
-    v.innerHTML = h;
+    const keep = ['lgDirect', 'lgDraft'].map(k => { const e = document.getElementById(k); return e ? { k, v: e.value, f: document.activeElement === e } : null; }).filter(Boolean), was = v.dataset.sel;
+    v.innerHTML = h; v.dataset.sel = LG.sel;
+    if (was === LG.sel) keep.forEach(o => { const e = document.getElementById(o.k); if (e && !e.readOnly) { e.value = o.v; if (o.f) e.focus(); } });   // 本物のトークを取り直しても、書きかけは消さない（Sales GO!-016）
     const c = document.getElementById('lgChat'); if (c) c.scrollTop = c.scrollHeight;
   }
 
@@ -145,13 +186,14 @@
     let h = '<div class="lg-conv-h"><div class="r1"><button type="button" class="lg-back" data-lg-back="1" aria-label="一覧にもどる"><span aria-hidden="true">‹</span> 一覧</button><h2>' + esc(name(t)) + '</h2>' +
       (t.applicant_id && meetingById(t.applicant_id) ? '<button type="button" class="lg-card-go" data-go-meet="' + esc(t.applicant_id) + '" data-from="line">面談カード <span aria-hidden="true">›</span></button>' : '') +   // その人の面談カードへ直接（Sales GO!-012）
       '</div>' + (t.stage || !booked(t) ? '<div class="lg-stage-row">' + noBook(t) + (t.stage ? '<span class="lg-chip ' + stCls(t.stage) + '">' + esc(t.stage) + '</span>' : '') + '</div>' : '') + '<ol class="lg-steps" aria-label="この方の歩み">' + steps + '</ol></div>';
-    const ms = (LG.D.talks && LG.D.talks[t.fid]) || [];
+    const ms = (LG.D.talks && LG.D.talks[t.fid]) || [], pd = pendOf(t.fid, ms);
     const chip = v => v && !NOISE[v] ? '<span class="lg-chip">' + esc(v) + '</span>' : '';   // 「その他」「関係なし」は出さない（2026-11-28）
-    if (ms.length) {   // トークの中身（最新20通・2026-11-28 SHUHEY）
+    if (ms.length || pd.length) {   // トークの中身（最新20通・2026-11-28 SHUHEY）＋送ったばかりの吹き出し（Sales GO!-016）
       let day = '';
-      h += '<section class="lg-chat" aria-label="トーク"><div class="lg-chat-h"><b>トーク</b><span>最新' + ms.length + '通</span>' + chip(t.intent) + chip(t.action) + '</div><div class="lg-chat-b" id="lgChat">' +
+      h += '<section class="lg-chat" aria-label="トーク"><div class="lg-chat-h"><b>トーク</b><span>' + (ms.length ? '最新' + ms.length + '通' : '送ったばかり') + '</span>' + chip(t.intent) + chip(t.action) + '</div><div class="lg-chat-b" id="lgChat">' +
         ms.map(m => { const d = String(m.at).slice(0, 10), sep = d !== day ? '<div class="lg-day">' + esc(md(d)) + '</div>' : ''; day = d;
           return sep + '<div class="lg-b ' + (m.dir === 'out' ? 'out' : 'in') + (m.kind !== 'text' ? ' k' : '') + '"><p>' + esc(m.text) + '</p><time>' + esc(hm(m.at)) + '</time></div>'; }).join('') +
+        pd.map(p => { const d = String(p.at).slice(0, 10), sep = d !== day ? '<div class="lg-day">' + esc(md(d)) + '</div>' : ''; day = d; return sep + pendBubble(p); }).join('') +
         '</div>' + (t.stop_reason ? '<div class="note">止めた理由：' + esc(t.stop_reason) + '</div>' : '') +
         '<a class="lg-utage" href="' + esc(t.talk_url) + '" target="_blank" rel="noopener noreferrer">もっと前のやり取りは UTAGE のトークで</a></section>';
     } else {
@@ -162,12 +204,16 @@
     const sb = t.applicant_id && stalls().find(b => b.applicant_id === t.applicant_id);
     if (sb) { const tc = tacticOf(sitOf(sb)); h += '<div class="lg-stallbar"><b>🚦 止まっています</b><span>' + esc(sb.title) + '</span>' + (tc && tc.on ? '<small>作戦「' + esc(tc.name) + '」' + (sb.due_at && sb.detail !== 'nostrat' && !noDl(tc) ? '・期限 ' + esc(dlJa(sb.due_at)) : '') + '</small>' : '<small>作戦がまだです。「止まった」タブで打ち込めます</small>') + '</div>'; }
     h += viewDraft(t);
-    if (canSend() && !t.sending && t.flag !== 'done') h += '<label class="lg-direct"><span class="hint">直接返信（自分のことばで。送った文もスキルの材料に）</span><textarea id="lgDirect" rows="2" maxlength="1000" placeholder="お名前は ◯◯ と書けば、送るときに入ります"></textarea><button type="button" class="go" data-lg-direct="' + esc(t.fid) + '">送る</button></label>';
+    if (canSend() && !t.sending && !sentPend(t.fid) && t.flag !== 'done') h += '<label class="lg-direct"><span class="hint">直接返信（自分のことばで。送った文もスキルの材料に）</span><textarea id="lgDirect" rows="2" maxlength="1000" placeholder="お名前は ◯◯ と書けば、送るときに入ります"></textarea><button type="button" class="go" data-lg-direct="' + esc(t.fid) + '">送る</button></label>';
     return h;
   }
 
   function viewDraft(t) {
-    if (t.sending) return '<div class="result wait">送る予約に入れました。送る前の見張りを通ったら送ります（1分ほど）</div>';
+    const sent = sentPend(t.fid);   // 送ったばかりで、トークの書き直しを待っている間はボタンを出さない（二重に送らない）
+    if (t.sending || sent) { const nx = waiting().find(x => x.fid !== t.fid && !sentPend(x.fid));   // 送ったあとはこの方のトークのまま。次へは自分で（Sales GO!-016）
+      return (t.sending ? '<div class="result wait">送る予約に入れました。送る前の見張りを通ったら送ります（1分ほど）。上のトークに先に出しています</div>'
+        : '<div class="result ok">送りました。トークの更新を待っています（1〜2分）</div>') +
+        (nx ? '<button type="button" class="go second lg-next" data-lg-open="' + esc(nx.fid) + '">次の返事まち（' + esc(name(nx)) + '）へ <span aria-hidden="true">›</span></button>' : ''); }
     if (t.flag === 'done' || t.flag === 'auto' || t.flag === 'none') return '<div class="box ok">' + esc(t.done_note || FLAG[t.flag]) + '</div>';
     if (!t.draft_id) return t.flag === 'hand' ? '<div class="box y">' + esc(t.done_note || '担当に任されました') + '。UTAGE のトークで返すか、下の直接返信から</div>' : '<div class="box y">AIの案はありません。人が見る連絡です</div>';
     const lv = +t.draft_lv || 1;
@@ -373,18 +419,31 @@
 
   // ---- 押した ----
   async function decide(fid, choice, text, extra) {
-    const t = th(fid); if (!t) return;
+    const t = th(fid); if (!t || LG.busy === fid) return;
+    const sends = choice === 'send' || choice === 'edit' || choice === 'direct';
+    // 送る文は押した瞬間にトークへ（Sales GO!-016）。「このまま送る」は案の文、ほかは書いた文
+    const p = sends ? pendAdd(fid, choice === 'send' ? t.draft_text : text) : null;
+    if (p) { LG.busy = fid; t.sending = '1'; view(); showChat(); }
     const j = await api('line_decide', Object.assign({ client_id: cid('lg'), fid, choice, draft_id: t.draft_id || '', text: text || '' }, extra || {}));
-    if (!j.ok) { toast(errMsg(j)); return; }
+    LG.busy = '';
+    if (!j.ok) {   // 受け付けられなかった：吹き出しを消して、書いた文は直接返信の欄に戻す
+      if (p) { pendDrop(fid, p.id); t.sending = ''; view(); if (choice === 'direct') { const d = document.getElementById('lgDirect'); if (d) d.value = text; } }
+      toast(errMsg(j)); return;
+    }
     t.sending = '1'; delete LG.late[fid];
-    const next = waiting().find(x => x.fid !== fid);
-    toast(choice === 'skip' ? '返さないにしました' : choice === 'hand' ? '担当に任せました' : '送る予約に入れました。次の1通へ');
-    if (next) { LG.sel = next.fid; } else { LG.showing = false; }
+    if (sends) {
+      toast('送る予約に入れました。トークに先に出しています');   // 送ったあとはこの方のトークのまま（次へは下のボタンで）
+    } else {
+      const next = waiting().find(x => x.fid !== fid);
+      toast(choice === 'skip' ? '返さないにしました' : '担当に任せました');
+      if (next) { LG.sel = next.fid; } else { LG.showing = false; }
+    }
     view(); syncTab();
     poll(j.id, q => {
       if (q.status === 'timeout') { toast(TIMEOUT_TEXT); return; }
       t.sending = ''; t.flag = q.status === 'done' ? (choice === 'hand' ? 'hand' : 'done') : t.flag;
       t.done_note = (q.result_title || '') + (q.result_lines ? '：' + q.result_lines : '');
+      if (p) { if (q.status === 'done') { pendSet(fid, p.id, { st: 'ok' }); syncSoon(); } else pendSet(fid, p.id, { st: 'ng', why: (q.result_title || '送れませんでした') + (q.result_lines ? '（' + q.result_lines + '）' : '') }); }
       if (q.status !== 'done') toast((q.result_title || '送れませんでした') + (q.result_lines ? '（' + q.result_lines + '）' : ''));
       if (TAB === 'line') view(); syncTab();
     });
@@ -501,7 +560,13 @@
   }
   function demoApi(action, body) {
     if (action === 'line_inbox') return Promise.resolve(JSON.parse(JSON.stringify(LG.demo || (LG.demo = demoData(DEMO_D || {}, demoNow())))));
-    if (action === 'line_decide') { const id = 'demo-lg-' + Math.random().toString(36).slice(2, 8); DEMO_REQ[id] = { t: Date.now(), kind: 'lg', choice: body.choice }; return Promise.resolve({ ok: true, id }); }
+    if (action === 'line_decide') {
+      const id = 'demo-lg-' + Math.random().toString(36).slice(2, 8); DEMO_REQ[id] = { t: Date.now(), kind: 'lg', choice: body.choice };
+      const dm = LG.demo, x = dm && dm.threads.find(y => y.fid === body.fid);   // 見本：送った文を「本物のトーク」にも足す（次の読み直しで入れ替わるのを見せる）
+      if (x && /^(send|edit|direct)$/.test(body.choice)) { const tx = (body.choice === 'send' ? x.draft_text : body.text).split('◯◯').join('山田');
+        (dm.talks[x.fid] = dm.talks[x.fid] || []).push({ dir: 'out', at: stamp(new Date()), text: tx, kind: 'text' }); x.flag = 'done'; x.draft_id = ''; x.done_note = '（見本）送りました'; }
+      return Promise.resolve({ ok: true, id });
+    }
     if (action === 'line_seed') return Promise.resolve({ ok: true, id: 'demo-sd' });
     if (action === 'line_tactic') return Promise.resolve({ ok: true, id: 'demo-tc' });   // 見本：どこにも入れない
     return null;
