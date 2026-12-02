@@ -142,7 +142,7 @@
     document.body.classList.toggle('lg-wide', TAB === 'line');
     const v = document.getElementById('v-line'); if (!v) return;
     if (!on()) { v.innerHTML = '<div class="empty">LINE GO! は準備中です。</div>'; return; }
-    if (!LG.D) { v.innerHTML = '<div class="empty">' + esc(LG.err || '読み込み中…') + '</div>'; return; }
+    if (!LG.D) { v.innerHTML = LG.err ? '<div class="empty">' + esc(LG.err) + '</div>' : '<div class="gm-sk" aria-busy="true" aria-label="読み込み中"><i></i><i></i><i></i><i></i><i></i><i></i></div>'; return; }   // 読み込み中は骨組み（スケルトン）
     const nb = plainBr().length, ns = stalls().length;
     let h = '<div class="lg-subs">' + SUBS.map(([k, n]) => '<button type="button" data-lg-sub="' + k + '" class="' + (LG.sub === k ? 'on' : '') + '">' + n +
       (k === 'talk' && waiting().length ? '<span class="n">' + waiting().length + '</span>' : '') + (k === 'bridge' && nb ? '<span class="n">' + nb + '</span>' : '') + (k === 'stall' && ns ? '<span class="n st">' + ns + '</span>' : '') + '</button>').join('') + '</div>';
@@ -345,10 +345,12 @@
   });
   async function saveTactic(key) {
     const f = tacticForm();
-    if (f.on && !f.text.trim()) { toast('送る文を書いてください'); return; }
-    if (f.on && !noDl(tacticOf(key) || { key }) && f.text.indexOf('{期限}') < 0) { toast('送る文に {期限} を入れてください'); return; }
+    if (f.on && !f.text.trim()) { nudge('#lgTText', '送る文を書いてください'); return; }
+    if (f.on && !noDl(tacticOf(key) || { key }) && f.text.indexOf('{期限}') < 0) { nudge('#lgTText', '送る文のどこかに {期限} を入れてください'); return; }
+    const L = busyBtn(document.querySelector('[data-lg-tsave]'));
     const j = await api('line_tactic', Object.assign({ client_id: cid('tc'), tkey: key }, f));
-    if (!j.ok) { toast(errMsg(j)); return; }
+    if (!j.ok) { L.fail(false); toast(errMsg(j)); return; }
+    L.done(); await new Promise(r => setTimeout(r, 450));   // ✓ を一瞬見せてから一覧へ
     const t = tacticOf(key);
     if (t) Object.assign(t, f, { saved: true }); else (LG.D.tactics = LG.D.tactics || []).push(Object.assign({ key, saved: true }, f));
     LG.edit = ''; toast(f.on ? '作戦を入れました！1分ほどで、同じ状況の方に案が出はじめます' : '作戦を控えにしました（オフ）'); view();
@@ -475,7 +477,7 @@
       return true;
     }
     const dr = t.closest('[data-lg-direct]');
-    if (dr) { const v = (document.getElementById('lgDirect') || {}).value || ''; if (!v.trim()) { toast('送る文を書いてください'); return true; } decide(dr.dataset.lgDirect, 'direct', v); return true; }
+    if (dr) { const v = (document.getElementById('lgDirect') || {}).value || ''; if (!v.trim()) { nudge('#lgDirect', '送る文を書いてください'); return true; } decide(dr.dataset.lgDirect, 'direct', v); return true; }
     const ac = t.closest('[data-lg-act]');
     if (ac) {
       const fid = ac.dataset.fid, x = th(fid), ta = document.getElementById('lgDraft'), a = ac.dataset.lgAct;

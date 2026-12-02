@@ -412,6 +412,8 @@ details.rule .a li { margin: 3px 0; }
 .ask button { width: auto; padding: 11px 16px; }
 
 /* ---- お知らせ・入口 ---- */
+/* 小さな動き16選（go-motion.js）の色をこのアプリの色にそろえる。html:root は go-motion の :root より強い（GO!シリーズ全体-011） */
+html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--ink); --gm-sub: var(--sub); --gm-line: var(--line); --gm-card: var(--card); --gm-soft: var(--soft); }
 .toast { position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); opacity: 0; z-index: 80; background: #101a38; color: #fff;
   border-radius: 12px; padding: 10px 14px; font-size: 14px; width: max-content; max-width: calc(100vw - 32px); transition: all .22s; pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
@@ -444,7 +446,7 @@ details.rule .a li { margin: 3px 0; }
 
 <main>
   <div id="gate" hidden></div>
-  <section id="v-today"><div class="skel"></div><div class="skel"></div><div class="skel"></div></section>
+  <section id="v-today"><div class="gm-sk" aria-busy="true" aria-label="読み込み中"><i></i><i></i><i></i><i></i><i></i><i></i></div></section>
   <section id="v-meet" hidden></section>
   <section id="v-report" hidden></section>
   <section id="v-num" hidden></section>
@@ -472,6 +474,8 @@ details.rule .a li { margin: 3px 0; }
 <!-- 不具合・要望を送る（go-bug.js・GO!シリーズ全体-003）：右下の Bot の中に1行。受け口（GO!不具合の受け口・版1）→ 台帳＋Chatwork 454273028 -->
 <script>window.GO_BUG = {app: "Sales GO!", endpoint: "https://script.google.com/macros/s/AKfycbwphBCEwJefng41Ptz8Xf45S4oKiHKMnH0ji-2kUpqeddO3uapADVSIkrrLHB2EIo0/exec", fab: false, screens: ["今日","面談","LINE","報告","数字","資料", "ログイン・ひらけない"], beforeOpen: () => { try { closeSheet(); } catch (e) {} }};</script>
 <script src="go-bug.js"></script>
+<script>window.GO_MOTION = { dark: "auto" };   // 小さな動き16選の第1段（GO!シリーズ全体-011）</script>
+<script src="go-motion.js"></script>
 <script src="line-go.js"></script>
 <script>
 'use strict';
@@ -1018,8 +1022,8 @@ function freeMembers(at) {   // その時刻に空いている担当（前15分�
 function openFree(id) {
   const r = meetingById(id); if (!r) return;
   const v = DT[id] || '';
-  if (!v) { toast('先に新しい日時を入れてください'); return; }
-  if (parse(v) <= nowD()) { toast('新しい日時が過去になっています'); return; }
+  if (!v) { nudge($('input[data-dt="' + CSS.escape(id) + '"]'), '先に新しい日時を入れてください'); return; }
+  if (parse(v) <= nowD()) { nudge($('input[data-dt="' + CSS.escape(id) + '"]'), '新しい日時が過去になっています。これから先の日時にしてください'); return; }
   const at = v.replace('T', ' ').slice(0, 16), cur = String(r.member || '').toUpperCase();
   let h = '<h3>' + esc(mdt(at)) + ' に空いている担当</h3><div class="note" style="margin:0 0 8px">' + esc(r.name) + 'さん（いまの担当 ' + esc(honor(cur) || '未確認') + '）。上から順番どおりです。押すと、日程と担当を1回で変えます。</div>';
   freeMembers(at).forEach((g, i) => {
@@ -1043,8 +1047,8 @@ function askOp(op, id) {
   let arg = '', items = OPS[op][1], whoText = (r.kind === 'tabi2' ? '@' + instaKey(r.insta || r.name) : r.name + 'さん') + '（' + mdt(r.start) + '・担当 ' + (r.member || '未確認') + '）';
   if (op === 'reschedule' || op === 'ext_move') {
     const v = DT[id] || '';
-    if (!v) { toast('新しい日時を入れてください'); return; }
-    if (parse(v) <= nowD()) { toast('新しい日時が過去になっています'); return; }
+    if (!v) { nudge($('input[data-dt="' + CSS.escape(id) + '"]'), '新しい日時を入れてください'); return; }
+    if (parse(v) <= nowD()) { nudge($('input[data-dt="' + CSS.escape(id) + '"]'), '新しい日時が過去になっています。これから先の日時にしてください'); return; }
     arg = v.replace('T', ' ').slice(0, 16); whoText += ' → ' + mdt(arg);
     if (r.project === '旅キャリ') items = r.kind === 'tabi2'
       ? ['旅キャリのチャンネル（#アポ獲得速報・#登録速報）に日程変更を知らせます', '共有顧客リストの二次面談日時と二次面談のカレンダーは変わりません', 'お客様へは何も送りません（新しい日時と Zoom は担当から伝えてください）']
@@ -1052,9 +1056,9 @@ function askOp(op, id) {
   }
   if (op === 'member') {
     const nm = MB[id] || '', nv = DT['m_' + id] || '', cur = String(r.member || '').toUpperCase();
-    if (!nm) { toast('新しい担当を選んでください'); return; }
-    if (nv && parse(nv) <= nowD()) { toast('新しい日時が過去になっています'); return; }
-    if (nm === cur && !nv) { toast('いまと同じ担当です。日時も変えるときは日時を入れてください'); return; }
+    if (!nm) { nudge($('select[data-mb="' + CSS.escape(id) + '"]'), '新しい担当を選んでください'); return; }
+    if (nv && parse(nv) <= nowD()) { nudge($('input[data-dt="' + CSS.escape('m_' + id) + '"]'), '新しい日時が過去になっています。空にするか、これから先の日時にしてください'); return; }
+    if (nm === cur && !nv) { nudge($('select[data-mb="' + CSS.escape(id) + '"]'), 'いまと同じ担当です。日時も変えるときは日時を入れてください'); return; }
     const ns = nv ? nv.replace('T', ' ').slice(0, 16) : '';
     arg = JSON.stringify({ member: nm, start: ns });
     whoText = r.name + 'さん：担当 ' + cur + ' → ' + nm + '／日時 ' + (ns ? mdt(ns) + '（変更）' : mdt(r.start) + '（そのまま）');
@@ -1089,7 +1093,9 @@ function askContract(id) {
     '<div class="row2"><button class="go second" type="button" data-close>やめる</button><button class="go" type="button" id="ctNext">確認へ</button></div>');
   $('#ctNext').onclick = () => {
     const pa = ($('#ctPlan').value || '').split('_'), name = $('#ctName').value.trim(), mail = $('#ctMail').value.trim();
-    if (pa.length < 2 || !name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { toast('プラン・お名前・メールを入れてください'); return; }
+    if (pa.length < 2) { nudge('#ctPlan', 'プランと金額を選んでください'); return; }
+    if (!name) { nudge('#ctName', '契約書に載るお名前を入れてください'); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) { nudge('#ctMail', 'メールアドレスを「…@…」の形で入れてください'); return; }
     const title = '【' + name + ' 様】グローバルフリーランス' + pa[0] + 'プラン契約書（' + pa[1] + '万円）';
     openSheet('<h3>この内容で送りますか？</h3><ul class="items"><li>' + esc(title) + '</li><li>宛先：' + esc(mail) + '</li><li>CC：info@cheersmate11.com</li></ul>' +
       '<div class="row2"><button class="go second" type="button" data-close>やめる</button><button class="go" type="button" id="ctYes">送る</button></div>');
@@ -1179,10 +1185,10 @@ function openExt() {
   list(); $('#exSecond').onchange = list; $('#exStart').onchange = list; $('#exStart').oninput = list;
   $('#exYes').onclick = async () => {
     const name = $('#exName').value.replace(/\s+/g, ' ').trim(), v = $('#exStart').value, line = $('#exLine').value.trim();
-    if (!name) { toast('氏名を入れてください'); return; }
-    if (!v) { toast('面談の日時を入れてください'); return; }
-    if (parse(v) < new Date(nowD().getTime() - 14 * 86400000)) { toast('14日より前の面談は登録できません'); return; }
-    if (!/\/line\/talk#[A-Za-z0-9]{3,24}\s*$/.test(line)) { toast('LINE の1対1トークのURL（…/line/talk#…）を貼ってください'); return; }
+    if (!name) { nudge('#exName', '氏名を入れてください'); return; }
+    if (!v) { nudge('#exStart', '面談の日時を入れてください'); return; }
+    if (parse(v) < new Date(nowD().getTime() - 14 * 86400000)) { nudge('#exStart', '14日より前の面談は登録できません。日時を見直してください'); return; }
+    if (!/\/line\/talk#[A-Za-z0-9]{3,24}\s*$/.test(line)) { nudge('#exLine', 'LINE の1対1トークのURL（…/line/talk#…）を貼ってください'); return; }
     if (isPast() && !pastOk) { list(); pastOk = true; $('#exYes').textContent = '過去の面談として登録する'; toast('過去の日時です。お客様へは送らず記録だけ登録します。よければもう一度押してください'); return; }
     const d = { name, start: v.replace('T', ' ').slice(0, 16), member: $('#exMember').value, line_name: line, note: $('#exNote').value.trim(), second: $('#exSecond').checked };
     closeSheet();
@@ -1348,9 +1354,10 @@ function confirmReport() {
   $('#repSend').onclick = sendReport;
 }
 async function sendReport() {
-  const b = $('#repSend'); if (b) { b.disabled = true; b.textContent = '送っています…'; }
+  const L = busyBtn($('#repSend'));
   const m = REP.m, p = payload();
   const j = await api('report', { client_id: cid('r'), applicant_id: m.applicant_id, report: p });
+  if (j.ok) { L.done(); await new Promise(r => setTimeout(r, 450)); } else L.fail(false);   // ✓ を一瞬見せてから閉じる
   closeSheet();
   if (!j.ok) { REP.errs = j.errors || [errMsg(j)]; renderReport(); toast(errMsg(j)); return; }
   if (m.applicant_id) { ls.del('draft_' + m.applicant_id); const r = meetingById(m.applicant_id); if (r) r.report = 'sending'; }
@@ -1709,7 +1716,18 @@ async function askBot(again) {
 function openSheet(html, kind) { const s = $('#sheet'); s.dataset.kind = kind || ''; s.innerHTML = html; $('#scrim').classList.add('on'); s.classList.add('on'); s.scrollTop = 0; }
 function closeSheet() { $('#scrim').classList.remove('on'); $('#sheet').classList.remove('on'); if ($('#sheet').dataset.kind === 'bot') BOT.open = false; }
 let toastT = 0;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2800); }
+// お知らせは小さな動き16選の「トースト」で出す（GO!シリーズ全体-011）。色の点：できた＝緑・直してほしい＝赤・それ以外＝アプリの色
+const TOAST_WARN = /できません|できませんでした|失敗|エラー|送れません|読み込めません|受け付けられ|入れてください|貼ってください|選んでください|書いてください|過去になって|同じ担当|新しくなりました|直してから|つながりません|時間がかか/;
+const TOAST_OK = /しました|入れました|送りました|コピー|にしました|任せました|足しました|できました|届きました/;
+function toast(msg, kind) {
+  const k = kind || (TOAST_WARN.test(msg) ? 'warn' : TOAST_OK.test(msg) ? 'ok' : 'info');
+  if (window.GoMotion) { GoMotion.toast(msg, { kind: k, ms: k === 'warn' ? 3600 : 2800 }); return; }
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2800);
+}
+// 入れ忘れは、その欄を小さく1回ゆらして、下に直し方を1行（責めない・シェイク）。欄が見つからないときはトースト
+function nudge(el, msg) { el = typeof el === 'string' ? $(el) : el; if (el && window.GoMotion) GoMotion.shake(el, msg); else toast(msg, 'warn'); }
+// 押したボタンを「読み込み中→✓」にする（ローディング完了）。GoMotion が無くても動く形
+function busyBtn(b) { return b && window.GoMotion ? GoMotion.loading(b) : { done() {}, fail(m) { if (m) toast(m); } }; }
 
 // ---- 画面の切り替え・読み込み ----
 function showTab(t) {
@@ -1740,7 +1758,8 @@ async function load(quiet) {
     m.hearing_kind = 'submitted'; m.hearing_until = ''; m.hearing_auto_last = ''; m.hearing_auto_next = '';
     if (m.stage) m.stage = String(m.stage).replace('ヒアリング未', 'ヒアリング済');
   });
-  D = j; render();
+  const first = !D; D = j; render();
+  if (first) { const v = $('#v-' + TAB); if (v) { v.classList.remove('gm-fadein'); void v.offsetWidth; v.classList.add('gm-fadein'); } }   // 骨組みから中身へふわっと
   if (window.LG) LG.load();   // LINE GO! は別に読む。失敗しても Sales GO! は止めない（Sales GO!-007）
 }
 function gate(title, text, paste) {
@@ -1827,7 +1846,7 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'viewSel') { FM = t.value; NUM_ALL = !FM; render(); load(); return; }   // 管理者：だれの画面を見るか（Sales GO!-011）
   if (t.dataset.mb != null) MB[t.dataset.mb] = t.value;
-  if (t.dataset.chk != null) CHK[t.dataset.chk] = t.checked;   // 次の面談の進め方のチェック（画面の中だけ・保存しない）
+  if (t.dataset.chk != null) { CHK[t.dataset.chk] = t.checked; if (t.checked && window.GoMotion) GoMotion.check(t.closest('.chk') || t); }   // チェックアニメ   // 次の面談の進め方のチェック（画面の中だけ・保存しない）
   if (t.dataset.f && REP) { REP.f[t.dataset.f] = t.value; saveDraft(); recheck(); }
 });
 $('#scrim').onclick = () => { if ($('#sheet').dataset.kind === 'pv' && PV.done) return; closeSheet(); };   // 同意のシートはボタンで答える
