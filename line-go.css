@@ -293,3 +293,10 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .lg-aiplan .r { display: grid; grid-template-columns: 5em 1fr; gap: 6px; font-size: 13px; }
 .lg-aiplan small { color: var(--sub); }
 .lg-draft .lg-hole { color: var(--ink); font-weight: 700; }
+
+/* Sales GO!-018 スマホのトーク：中のスクロールをやめて、画面ぜんたいの1本に（2026-12-02 SHUHEY「スクロールがしづらい」） */
+@media (max-width: 999px) {
+  .lg-chat-b { max-height: none; overflow: visible; overscroll-behavior: auto; }
+  .lg-draft textarea { min-height: 0; overflow: hidden; resize: none; }
+}
+.lg-older { display: block; width: 100%; margin: 0 0 4px; padding: 10px; border: 0; border-radius: 12px; background: rgba(3,17,71,.35); color: #fff; font-weight: 800; font-size: 13.5px; }
