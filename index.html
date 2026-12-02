@@ -276,12 +276,17 @@ details.more summary { cursor: pointer; font-size: 14px; font-weight: 700; color
 .tile b { font: 700 26px/1.2 var(--font-num); color: var(--head); }
 .tile span { font-size: 12px; color: var(--sub); margin-left: 2px; }
 .tw { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.flow { padding: 10px 12px; display: grid; gap: 7px; }
+.fl { display: grid; grid-template-columns: 7.2em minmax(0, 1fr) 2.4em; align-items: center; gap: 8px; font-size: 13px; }
+.fb { height: 18px; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.fb i { display: block; height: 100%; background: var(--accent); }
+.fl b { text-align: right; font-size: 16px; color: var(--head); }
 table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 table.t th, table.t td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 table.t th:first-child, table.t td:first-child { text-align: left; }
 table.t td.l, table.t th.l { text-align: left; }
 table.t td.l { white-space: normal; min-width: 4.5em; }
-table.t td small { display: block; font-size: 11.5px; color: var(--sub); }
+table.t td small, table.t th small { display: block; font-size: 11.5px; color: var(--sub); font-weight: 400; }
 table.t th { font-size: 12px; color: var(--sub); font-weight: 700; background: var(--soft); }
 table.t tr:last-child td { border-bottom: 0; }
 table.t td.num { font-family: var(--font-num); }
@@ -1324,6 +1329,17 @@ function setField(k, v) {
 }
 
 // ---- 数字 ----
+// 旅キャリの4段（2026-12-02 Sales GO!-017）：一次は「旅キャリ 一次面談DB」、二次と成約は顧客マスター。順位はつけない
+function tabiFlowHtml(t) {
+  t = t || {};
+  const st = [['一次面談 実施', t.first || 0], ['二次面談へ', t.to_second || 0], ['二次面談 実施', t.done || 0], ['成約', t.won || 0]];
+  if (!st.some(x => x[1])) return '';
+  const top = Math.max(1, ...st.map(x => x[1]));
+  let h = '<div class="sec-h"><h2>旅キャリの流れ</h2><span class="hint">一次は面談日、成約は契約日の月</span></div><div class="tw flow">' +
+    st.map(([l, n]) => '<div class="fl"><span>' + l + '</span><div class="fb"><i style="width:' + Math.round(n / top * 100) + '%"></i></div><b class="num">' + n + '</b></div>').join('') + '</div>';
+  if (t.first) h += '<div class="note">一次から二次へつないだのは ' + Math.round((t.to_second || 0) / t.first * 100) + '%。二次がキャンセル・不参加になった方は「二次面談へ」に入れません。</div>';
+  return h;
+}
 function renderNum() {
   const st = D.stats || {}, months = st.months || [];
   let h = '';
@@ -1338,7 +1354,8 @@ function renderNum() {
     '<div class="tile"><small>成約率</small><b>' + rate(cur) + '</b><span>%</span></div></div>';
   const bp = cur.by_project || {};
   h += '<div class="sec-h"><h2>案件ごと</h2></div><div class="tw"><table class="t"><tr><th>案件</th><th>実施</th><th>成約</th><th>成約率</th></tr>' +
-    ['広告', '旅キャリ'].map(p => { const x = bp[p] || { done: 0, won: 0 }; return '<tr><td>' + p + '</td><td class="num">' + x.done + '</td><td class="num">' + x.won + '</td><td class="num">' + rate(x) + '%</td></tr>'; }).join('') + '</table></div>';
+    ['広告', '旅キャリ'].map(p => { const x = bp[p] || { done: 0, won: 0 }; return '<tr><td>' + (p === '旅キャリ' ? '旅キャリ<small>二次面談</small>' : p) + '</td><td class="num">' + x.done + '</td><td class="num">' + x.won + '</td><td class="num">' + rate(x) + '%</td></tr>'; }).join('') + '</table></div>';
+  h += tabiFlowHtml(bp['旅キャリ']);
   const rk = cur.ranks || {}, tot = ['A', 'B', 'C', 'D'].reduce((a, k) => a + (rk[k] || 0), 0);
   h += '<div class="sec-h"><h2>リード区分の割合</h2><span class="hint">面談をした人のうち</span></div><div class="tw"><table class="t"><tr><th>区分</th><th class="l">中身</th><th>人数</th><th>割合</th></tr>' +
     ['A', 'B', 'C', 'D'].map(k => '<tr><td class="num"><b>' + k + '</b></td><td class="l" style="white-space:normal;font-size:12.5px">' + esc(DEFS[k]) + '</td><td class="num">' + (rk[k] || 0) + '</td><td class="num">' + (tot ? Math.round((rk[k] || 0) / tot * 100) : 0) + '%</td></tr>').join('') +
@@ -1401,12 +1418,19 @@ function adminHtml() {
   const ms = [...new Set(tb.map(x => x.member))];
   const cell = (m, p) => { const x = tb.find(t => t.ym === ym && t.member === m && t.project === p) || { done: 0, won: 0 }; return x; };
   const dw = x => '<td class="num">' + x.done + '件<small>成約 ' + x.won + '件</small></td>';
-  h += '<div class="sec-h" style="margin-top:6px"><h2>案件別・担当者別（' + esc(ymLabel(ym)) + '）</h2><span class="hint">実施と成約</span></div><div class="tw"><table class="t"><tr><th>担当</th><th>広告</th><th>旅キャリ</th><th>成約率</th></tr>' +
+  h += '<div class="sec-h" style="margin-top:6px"><h2>案件別・担当者別（' + esc(ymLabel(ym)) + '）</h2><span class="hint">実施と成約</span></div><div class="tw"><table class="t"><tr><th>担当</th><th>広告</th><th>旅キャリ<small>二次</small></th><th>成約率</th></tr>' +
     ms.map(m => { const A = cell(m, '広告'), T = cell(m, '旅キャリ');
       return '<tr><td>' + esc(m) + '</td>' + dw(A) + dw(T) + '<td class="num">' + rate({ done: A.done + T.done, won: A.won + T.won }) + '%</td></tr>'; }).join('') + '</table></div>';
   h += '<div class="sec-h"><h2>月ごと（全員）</h2><span class="hint">実施と成約</span></div><div class="tw"><table class="t"><tr><th>月</th><th>広告</th><th>旅キャリ</th><th>成約率</th></tr>' +
     yms.map(y => { const s = p => tb.filter(t => t.ym === y && t.project === p).reduce((acc, t) => ({ done: acc.done + t.done, won: acc.won + t.won }), { done: 0, won: 0 }); const A = s('広告'), T = s('旅キャリ');
       return '<tr><td>' + esc(ymLabel(y)) + '</td>' + dw(A) + dw(T) + '<td class="num">' + rate({ done: A.done + T.done, won: A.won + T.won }) + '%</td></tr>'; }).join('') + '</table></div>';
+  const tf = ms.map(m => [m, cell(m, '旅キャリ')]).filter(([, x]) => x.first || x.to_second || x.done || x.won);
+  if (tf.length) {
+    const sum = k => tf.reduce((acc, [, x]) => acc + (x[k] || 0), 0);
+    h += '<div class="sec-h"><h2>旅キャリの流れ（' + esc(ymLabel(ym)) + '）</h2><span class="hint">担当は実際に面談した人</span></div><div class="tw"><table class="t"><tr><th>担当</th><th>一次実施</th><th>二次へ</th><th>二次実施</th><th>成約</th></tr>' +
+      tf.map(([m, x]) => '<tr><td>' + esc(m) + '</td><td class="num">' + (x.first || 0) + '</td><td class="num">' + (x.to_second || 0) + '</td><td class="num">' + x.done + '</td><td class="num">' + x.won + '</td></tr>').join('') +
+      '<tr><td><b>全員</b></td><td class="num"><b>' + sum('first') + '</b></td><td class="num"><b>' + sum('to_second') + '</b></td><td class="num"><b>' + sum('done') + '</b></td><td class="num"><b>' + sum('won') + '</b></td></tr></table></div>';
+  }
   const rr = a.rank_rates || [];
   if (rr.length) h += '<div class="sec-h"><h2>リード区分ごとの成約率</h2><span class="hint">担当者が付けた区分</span></div><div class="tw"><table class="t"><tr><th>区分</th><th>面談</th><th>成約</th><th>成約率</th></tr>' +
     rr.map(x => '<tr><td class="num"><b>' + esc(x.rank) + '</b></td><td class="num">' + x.done + '</td><td class="num">' + x.won + '</td><td class="num">' + rate(x) + '%</td></tr>').join('') + '</table></div>';
@@ -1808,7 +1832,7 @@ function demoData() {
     row({ applicant_id: 'demo23', name: '山田 こうき', start: at(2, 20), member: 'RYO' })
   ]);
   const ym = n => { const d = new Date(now.getFullYear(), now.getMonth() - n, 1); return d.getFullYear() + '-' + p2(d.getMonth() + 1); };
-  const mk = (n, done, won, A, B, C, Dd, none, ad) => ({ ym: ym(n), done, won, rate: 0, ranks: { A, B, C, D: Dd, none }, by_project: { '広告': { done: ad[0], won: ad[1] }, '旅キャリ': { done: done - ad[0], won: won - ad[1] } } });
+  const mk = (n, done, won, A, B, C, Dd, none, ad) => ({ ym: ym(n), done, won, rate: 0, ranks: { A, B, C, D: Dd, none }, by_project: { '広告': { done: ad[0], won: ad[1] }, '旅キャリ': { done: done - ad[0], won: won - ad[1], first: (done - ad[0]) * 3 + 1, to_second: (done - ad[0]) + 1 } } });
   const months = [mk(0, 9, 3, 3, 2, 2, 1, 1, [5, 2]), mk(1, 11, 3, 4, 3, 2, 1, 1, [7, 2]), mk(2, 8, 2, 2, 3, 1, 1, 1, [8, 2]), mk(3, 10, 3, 3, 3, 2, 1, 1, [10, 3]), mk(4, 7, 1, 1, 2, 2, 1, 1, [7, 1]), mk(5, 6, 1, 1, 2, 1, 1, 1, [6, 1])];
   const hist = [[-1, '旅キャリ', '一次面談', '報告がまだ', ''], [-2, '広告', '', '検討中', 'B'], [-3, '旅キャリ', '二次面談', '成約', 'A'], [-5, '広告', '', '成約', 'A'], [-6, '旅キャリ', '一次面談', '二次面談決定', 'A'],
     [-8, '広告', '', '未成約', 'C'], [-9, '広告', '', '不参加・キャンセル', ''], [-12, '旅キャリ', '一次面談', '二次面談なし', 'D'], [-14, '広告', '', '成約', 'A'], [-17, '広告', '', '未成約', 'B']]
@@ -1839,7 +1863,7 @@ function demoData() {
       { id: 'q2', created_at: at(-2, 20, 30), op: 'report', name: '小林 さやか', status: 'done', result_title: '報告を反映しました' }],
     admin: DEMO_ADMIN ? {
       table: [].concat(...[0, 1, 2].map(n => [['MIKA', '広告', 5, 2], ['MIKA', '旅キャリ', 4, 1], ['RYO', '広告', 6, 1], ['RYO', '旅キャリ', 2, 0], ['NAO', '広告', 3, 1], ['NAO', '旅キャリ', 5, 2], ['KEN', '広告', 4, 1], ['KEN', '旅キャリ', 0, 0]]
-        .map(([m, p, d, w]) => ({ project: p, member: m, ym: ym(n), done: Math.max(0, d - n), won: Math.max(0, w - (n % 2)) })))),
+        .map(([m, p, d, w]) => Object.assign({ project: p, member: m, ym: ym(n), done: Math.max(0, d - n), won: Math.max(0, w - (n % 2)) }, p === '旅キャリ' ? { first: d * 2 + 1, to_second: d + 1 } : {})))),
       rank_rates: [{ rank: 'A', done: 14, won: 9 }, { rank: 'B', done: 12, won: 4 }, { rank: 'C', done: 9, won: 1 }, { rank: 'D', done: 8, won: 0 }],
       unreported: meetings.filter(r => r.report === 'needed').map(r => ({ applicant_id: r.applicant_id, name: r.name, start: r.start, member: r.member, project: r.project })),
       unbooked: [{ key: 'B:demo1', kind: 'B', label: 'みほん★', member: 'MIKA', meeting: at(1, 19, 0), signal_at: at(-1, 12, 9), noticed_at: at(-1, 12, 40), stage: 's1' },
