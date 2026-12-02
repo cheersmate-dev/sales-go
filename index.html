@@ -505,6 +505,10 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 'use strict';
 // 受け口（Apps Script のウェブアプリ）の URL。つなぎ込みのときに入れる（「受け口との約束」の文書）。空の間は見本（?demo=1）以外は「準備中」。
 const API = 'https://script.google.com/macros/s/AKfycbyV3LTGfm4GUQIg3ocngJ7SvXdnqpk4_4VtG5A4_613J6Si5zszXif1HVpjvcdnpfAa/exec';
+// Cloudflare の中継（Sales GO!-020 段1）。空なら今までどおり GAS へ直接。?api=gas で開くとこの端末だけ GAS へ戻せる
+const RELAY = '';
+const READS = { me: 1, line_inbox: 1 };
+let FRESH_UNTIL = 0;          // この時刻までは、読みを中継の控えではなく新しい答えで取る
 const DISCLAIMER = '価格・プラン・サポート範囲は営業Q&A正ナレッジが根拠です。値引き・支払条件の個別のご相談は会社へ引き継いでください';
 const POLL_FAST = 1500, POLL_FAST_N = 30, POLL_MS = 4000, POLL_MAX = 64;   // 最初の45秒は1.5秒おき・そのあと4秒おき・合わせて約3分まで（受付役の数秒おきの見張りに合わせる・Sales GO!-020 案A）
 
@@ -582,9 +586,16 @@ const BOT = { msgs: [], open: false };
 // ---- 受け口とのやり取り ----
 async function api(action, body = {}, tries = 1) {
   if (DEMO) return pvCheck(await demoApi(action, body), action, body, tries);
+  const useRelay = RELAY && params.get('api') !== 'gas' && !body._gas;
+  const send = Object.assign({ action, key: KEY }, body);
+  delete send._gas;
+  if (useRelay && (READS[action] || (action === 'consent' && body.get)) && Date.now() < FRESH_UNTIL) send._fresh = 1;
   let res;
-  try { res = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ action, key: KEY }, body)), redirect: 'follow' }); }
-  catch (e) { if (tries > 0) { await sleep(1500); return api(action, body, tries - 1); } return { ok: false, error: 'net' }; }
+  try { res = await fetch(useRelay ? RELAY : API, { method: 'POST', body: JSON.stringify(send), redirect: 'follow' }); }
+  catch (e) {
+    if (useRelay) return api(action, Object.assign({}, body, { _gas: 1 }), tries);   // 中継に届かないときは GAS へ直接（いつでも戻れる）
+    if (tries > 0) { await sleep(1500); return api(action, body, tries - 1); } return { ok: false, error: 'net' };
+  }
   let j; try { j = await res.json(); } catch (e) { return { ok: false, error: 'server' }; }
   if (!j.ok && j.error === 'busy' && tries > 0) { await sleep(3000); return api(action, body, tries - 1); }
   return pvCheck(j, action, body, tries);
@@ -1823,8 +1834,9 @@ function showTab(t) {
   render(); window.scrollTo(0, 0);
 }
 let loading = false;
-async function load(quiet) {
+async function load(quiet, fresh) {
   if (loading) return; loading = true;
+  if (fresh) FRESH_UNTIL = Date.now() + 15000;
   if (!quiet) $('#meta').textContent = '読み込み中…';
   const j = await api('me', isAdmin() && FM ? { who: FM } : {});
   loading = false;
@@ -1847,6 +1859,7 @@ async function load(quiet) {
   if (first) showNews();
   if (first) { const v = $('#v-' + TAB); if (v) { v.classList.remove('gm-fadein'); void v.offsetWidth; v.classList.add('gm-fadein'); } }   // 骨組みから中身へふわっと
   if (window.LG) LG.load();   // LINE GO! は別に読む。失敗しても Sales GO! は止めない（Sales GO!-007）
+  if (j._cached && !fresh) setTimeout(() => load(true, true), 0);   // 中継の控えをまず出し、すぐ新しい答えに入れ替える（Sales GO!-020 段1）
 }
 function gate(title, text, paste) {
   ['today', 'meet', 'report', 'num', 'docs', 'line'].forEach(k => { $('#v-' + k).hidden = true; });
