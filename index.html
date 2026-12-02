@@ -281,6 +281,13 @@ details.more summary { cursor: pointer; font-size: 14px; font-weight: 700; color
 .fb { height: 18px; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .fb i { display: block; height: 100%; background: var(--accent); }
 .fl b { text-align: right; font-size: 16px; color: var(--head); }
+/* 目標から逆算（2026-12-02 不具合・要望 GB-20261202-0005） */
+.sim { padding: 10px 12px; display: grid; gap: 8px; }
+.sim .sr { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: 8px; }
+.sim label { display: grid; gap: 3px; font-size: 12px; color: var(--sub); font-weight: 700; }
+.sim input, .sim select { font: inherit; font-size: 15px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); color: var(--head); min-width: 0; }
+.sim .ans { background: var(--soft); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.7; }
+.sim .ans b { font: 700 22px/1.2 var(--font-num); color: var(--accent); margin: 0 2px; }
 table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 table.t th, table.t td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 table.t th:first-child, table.t td:first-child { text-align: left; }
@@ -1399,6 +1406,45 @@ function tabiFlowHtml(t) {
   if (t.first) h += '<div class="note">一次から二次へつないだのは ' + Math.round((t.to_second || 0) / t.first * 100) + '%。二次がキャンセル・不参加になった方は「二次面談へ」に入れません。</div>';
   return h;
 }
+// ---- 目標から逆算（2026-12-02 GB-20261202-0005）：直近3か月の実施と成約から、目標に要る面談の数を出す。画面の中だけ・保存しない ----
+const SIM = { proj: '広告', goal: '', rate: '', m: '' };
+function simBase() {   // 直近3か月を足す。管理者の全員の表では担当を選べる
+  const add = (a, x) => ({ first: a.first + (x.first || 0), done: a.done + (x.done || 0), won: a.won + (x.won || 0) });
+  let b = { first: 0, done: 0, won: 0 }, n = 0;
+  if (isAdmin() && !D.view && NUM_ALL) {
+    const tb = (D.admin || {}).table || [], yms = [...new Set(tb.map(x => x.ym))].sort().reverse().slice(0, 3);
+    tb.filter(t => yms.includes(t.ym) && t.project === SIM.proj && (!SIM.m || t.member === SIM.m)).forEach(t => { b = add(b, t); });
+    n = yms.length;
+  } else {
+    const ms = ((D.stats || {}).months || []).slice(0, 3);
+    ms.forEach(x => { b = add(b, (x.by_project || {})[SIM.proj] || {}); });
+    n = ms.length;
+  }
+  return Object.assign(b, { n });
+}
+function simOutHtml() {
+  const b = simBase(), goal = Math.max(0, Math.floor(+SIM.goal || 0));
+  const real = b.done ? b.won / b.done : 0, typed = parseFloat(SIM.rate);
+  const r = typed > 0 && typed <= 100 ? typed / 100 : real;
+  const tabi = SIM.proj === '旅キャリ', who = SIM.m ? esc(SIM.m) + 'さん' : (isAdmin() && !D.view && NUM_ALL ? '全員' : 'あなた');
+  let h = '<div>直近' + b.n + 'か月の' + who + '：' + (tabi ? '二次面談 ' : '面談 ') + b.done + '件で成約 ' + b.won + '件（成約率 ' + (Math.round(real * 1000) / 10) + '%）' +
+    (tabi && b.first ? '・一次面談は ' + b.first + '件' : '') + '</div>';
+  if (!goal) return h + '<div>目標の成約件数を入れると、要る面談の数が出ます</div>';
+  if (!r) return h + '<div>まだ成約がないので計算できません。「成約率」に見込みの%を入れると試せます</div>';
+  const need = Math.ceil(goal / r);
+  h += '<div>成約 ' + goal + '件には、' + (tabi ? '二次面談' : '面談') + 'が<b>' + need + '</b>件' + (typed > 0 && typed <= 100 ? '（成約率 ' + typed + '% で計算）' : '') + '</div>';
+  if (tabi && b.first && b.won && !(typed > 0)) h += '<div>一次面談からだと<b>' + Math.ceil(goal / (b.won / b.first)) + '</b>件（一次から成約まで ' + (Math.round(b.won / b.first * 1000) / 10) + '%）</div>';
+  return h;
+}
+function simHtml(members) {
+  let h = '<div class="sec-h"><h2>目標から逆算</h2><span class="hint">直近3か月の成約率で計算・数字は自由に変えて試せます</span></div><div class="tw sim" id="simBox"><div class="sr">' +
+    '<label>案件<select data-sim="proj">' + ['広告', '旅キャリ'].map(p => '<option' + (SIM.proj === p ? ' selected' : '') + '>' + p + '</option>').join('') + '</select></label>';
+  if (members) h += '<label>担当<select data-sim="m"><option value="">全員</option>' + members.map(m => '<option' + (SIM.m === m ? ' selected' : '') + '>' + esc(m) + '</option>').join('') + '</select></label>';
+  h += '<label>目標の成約（件）<input type="number" inputmode="numeric" min="0" data-sim="goal" value="' + esc(SIM.goal) + '" placeholder="例：5"></label>' +
+    '<label>成約率（%・空なら実績）<input type="number" inputmode="decimal" min="0" max="100" step="0.1" data-sim="rate" value="' + esc(SIM.rate) + '" placeholder="実績のまま"></label></div>' +
+    '<div class="ans" id="simOut">' + simOutHtml() + '</div></div>';
+  return h;
+}
 function renderNum() {
   const st = D.stats || {}, months = st.months || [];
   let h = '';
@@ -1415,6 +1461,7 @@ function renderNum() {
   h += '<div class="sec-h"><h2>案件ごと</h2></div><div class="tw"><table class="t"><tr><th>案件</th><th>実施</th><th>成約</th><th>成約率</th></tr>' +
     ['広告', '旅キャリ'].map(p => { const x = bp[p] || { done: 0, won: 0 }; return '<tr><td>' + (p === '旅キャリ' ? '旅キャリ<small>二次面談</small>' : p) + '</td><td class="num">' + x.done + '</td><td class="num">' + x.won + '</td><td class="num">' + rate(x) + '%</td></tr>'; }).join('') + '</table></div>';
   h += tabiFlowHtml(bp['旅キャリ']);
+  h += simHtml(null);
   const rk = cur.ranks || {}, tot = ['A', 'B', 'C', 'D'].reduce((a, k) => a + (rk[k] || 0), 0);
   h += '<div class="sec-h"><h2>リード区分の割合</h2><span class="hint">面談をした人のうち</span></div><div class="tw"><table class="t"><tr><th>区分</th><th class="l">中身</th><th>人数</th><th>割合</th></tr>' +
     ['A', 'B', 'C', 'D'].map(k => '<tr><td class="num"><b>' + k + '</b></td><td class="l" style="white-space:normal;font-size:12.5px">' + esc(DEFS[k]) + '</td><td class="num">' + (rk[k] || 0) + '</td><td class="num">' + (tot ? Math.round((rk[k] || 0) / tot * 100) : 0) + '%</td></tr>').join('') +
@@ -1480,6 +1527,8 @@ function adminHtml() {
   h += '<div class="sec-h" style="margin-top:6px"><h2>案件別・担当者別（' + esc(ymLabel(ym)) + '）</h2><span class="hint">実施と成約</span></div><div class="tw"><table class="t"><tr><th>担当</th><th>広告</th><th>旅キャリ<small>二次</small></th><th>成約率</th></tr>' +
     ms.map(m => { const A = cell(m, '広告'), T = cell(m, '旅キャリ');
       return '<tr><td>' + esc(m) + '</td>' + dw(A) + dw(T) + '<td class="num">' + rate({ done: A.done + T.done, won: A.won + T.won }) + '%</td></tr>'; }).join('') + '</table></div>';
+  if (SIM.m && !ms.includes(SIM.m)) SIM.m = '';
+  h += simHtml(ms);
   h += '<div class="sec-h"><h2>月ごと（全員）</h2><span class="hint">実施と成約</span></div><div class="tw"><table class="t"><tr><th>月</th><th>広告</th><th>旅キャリ</th><th>成約率</th></tr>' +
     yms.map(y => { const s = p => tb.filter(t => t.ym === y && t.project === p).reduce((acc, t) => ({ done: acc.done + t.done, won: acc.won + t.won }), { done: 0, won: 0 }); const A = s('広告'), T = s('旅キャリ');
       return '<tr><td>' + esc(ymLabel(y)) + '</td>' + dw(A) + dw(T) + '<td class="num">' + rate({ done: A.done + T.done, won: A.won + T.won }) + '%</td></tr>'; }).join('') + '</table></div>';
@@ -1851,10 +1900,12 @@ document.addEventListener('input', e => {
   if (t.dataset.dt != null) DT[t.dataset.dt] = t.value;
   if (t.dataset.f && REP) { REP.f[t.dataset.f] = t.value; saveDraft(); recheck(); }
   if (t.id === 'faqQ') { FAQ_Q = t.value; $('#faqList').innerHTML = faqHtml(); }
+  if (t.dataset.sim === 'goal' || t.dataset.sim === 'rate') { SIM[t.dataset.sim] = t.value; const o = $('#simOut'); if (o) o.innerHTML = simOutHtml(); }   // 目標から逆算
 });
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'viewSel') { FM = t.value; NUM_ALL = !FM; render(); load(); return; }   // 管理者：だれの画面を見るか（Sales GO!-011）
+  if (t.dataset.sim === 'proj' || t.dataset.sim === 'm') { SIM[t.dataset.sim] = t.value; const o = $('#simOut'); if (o) o.innerHTML = simOutHtml(); return; }   // 目標から逆算
   if (t.dataset.mb != null) MB[t.dataset.mb] = t.value;
   if (t.dataset.chk != null) { CHK[t.dataset.chk] = t.checked; if (t.checked && window.GoMotion) GoMotion.check(t.closest('.chk') || t); }   // チェックアニメ   // 次の面談の進め方のチェック（画面の中だけ・保存しない）
   if (t.dataset.f && REP) { REP.f[t.dataset.f] = t.value; saveDraft(); recheck(); }
