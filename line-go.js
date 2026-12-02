@@ -201,7 +201,7 @@
     const steps = STEPS.map((n, i) => '<li class="' + (i < s ? 'done' : i === s ? 'cur' : '') + '"><span class="dot">' + (i < s ? '✓' : i + 1) + '</span>' + n + '</li>').join('');
     let h = '<div class="lg-conv-h"><div class="r1"><button type="button" class="lg-back" data-lg-back="1" aria-label="一覧にもどる"><span aria-hidden="true">‹</span> 一覧</button><h2>' + esc(name(t)) + '</h2>' +
       (t.applicant_id && meetingById(t.applicant_id) ? '<button type="button" class="lg-card-go" data-go-meet="' + esc(t.applicant_id) + '" data-from="line">面談カード <span aria-hidden="true">›</span></button>' : '') +   // その人の面談カードへ直接（Sales GO!-012）
-      '</div>' + (t.stage || !booked(t) ? '<div class="lg-stage-row">' + noBook(t) + (t.stage ? '<span class="lg-chip ' + stCls(t.stage) + '">' + esc(t.stage) + '</span>' : '') + '</div>' : '') + '<ol class="lg-steps" aria-label="この方の歩み">' + steps + '</ol></div>';
+      '</div>' + (window.CaseAsk ? CaseAsk.btn({ aid: t.applicant_id, fid: t.fid, title: (meetingById(t.applicant_id) || {}).name || t.line_name || '' }, 'sm') : '') + (t.stage || !booked(t) ? '<div class="lg-stage-row">' + noBook(t) + (t.stage ? '<span class="lg-chip ' + stCls(t.stage) + '">' + esc(t.stage) + '</span>' : '') + '</div>' : '') + '<ol class="lg-steps" aria-label="この方の歩み">' + steps + '</ol></div>';
     const ms = (LG.D.talks && LG.D.talks[t.fid]) || [], pd = pendOf(t.fid, ms);
     const chip = v => v && !NOISE[v] ? '<span class="lg-chip">' + esc(v) + '</span>' : '';   // 「その他」「関係なし」は出さない（2026-11-28）
     if (ms.length || pd.length) {   // トークの中身（最新20通・2026-11-28 SHUHEY）＋送ったばかりの吹き出し（Sales GO!-016）
