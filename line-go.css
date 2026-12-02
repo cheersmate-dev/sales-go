@@ -316,3 +316,6 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .lg-spin { width: 16px; height: 16px; flex: none; border: 2.5px solid rgba(124,92,255,.25); border-top-color: #7c5cff; border-radius: 50%; animation: lgRot .8s linear infinite; }
 @keyframes lgRot { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .lg-spin { animation-duration: 2.4s; } }
+.lg-refused { background: #fde8e8; color: #b42318; font-weight: 700; margin-bottom: 8px; }
+.lg-latebox { margin-bottom: 8px; }
+@media (prefers-color-scheme: dark) { .lg-refused { background: rgba(240,68,56,.18); color: #ffb4ab; } }

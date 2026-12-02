@@ -5,7 +5,7 @@
 // index.html のあとで呼ばれる関数だけを置く（D・api・esc などは index.html のもの）。
 (function () {
   'use strict';
-  const LG = { more: {}, asking: {}, D: null, sub: 'talk', sel: '', fil: 'all', showing: false, err: '', loading: false, late: {}, edit: '', pend: {}, busy: '' };
+  const LG = { more: {}, asking: {}, D: null, sub: 'talk', sel: '', fil: 'all', showing: false, err: '', loading: false, late: {}, refused: {}, edit: '', pend: {}, busy: '' };
   const FLAG = { ai: 'AIの案', guard: '送る前に確認', human: '人が見る', hand: '任された', auto: '自動で返した', none: '返事不要', done: '対応済み' };
   const WAIT = { ai: 1, guard: 1, human: 1, hand: 1 };
   const FILTERS = [['all', 'すべて'], ['wait', '返事まち'], ['ai', 'AIの案'], ['guard', '送る前に確認'], ['human', '人が見る'], ['done', '済み']];
@@ -22,6 +22,20 @@
   const WD = '日月火水木金土';
   const CHAT_N = 5;   // スマホで最初に出すトークの数
   const LATE = '返信がおそくなってしまい、すみません！\n';
+  // 送る前の見張り（Mac mini の guard_check）と同じ線を、押す前に画面でも見る（Sales GO!-018：「このまま送る」が見張りで止まって届かなかった件）
+  // 相手の最後の連絡から3時間（キャンセル・日程は1時間）か、夜をまたいだら、気づけるように1行だけ出す（止めはしない。人が押した送るはそのまま送る・SHUHEY 12/2）
+  function lateWhy(t) {
+    const at = parse(t.last_at), now = new Date(); if (!at) return '';
+    const h = (now - at) / 3600000, lim = /キャンセル|日程/.test((t.draft_skill || '') + (t.intent || '')) ? 1 : 3;
+    if (ymd(at) < ymd(now)) return mdt(t.last_at) + 'の連絡から、夜をまたいでいます';
+    return h > lim ? mdt(t.last_at) + 'の連絡から' + (Math.round(h * 10) / 10) + '時間たっています' : '';
+  }
+  function withLate(x) {   // 「さちこさん、」のような呼びかけの行があれば、その次の行におわびを入れる
+    x = String(x || ''); const m = x.match(/^([^\n]{1,20}(さん|様)[、,！!]?)\n?/);
+    if (m && m[0].length < x.length) return m[1].replace(/[、,]$/, '') + '\n' + LATE + x.slice(m[0].length).replace(/^\n/, '');
+    return LATE + x;
+  }
+
   const NOISE = { 'その他': 1, '関係なし': 1, 'なし': 1, '不明': 1 };
 
   const on = () => !!(D && D.features && (D.features.line_go === 'read' || D.features.line_go === 'send'));
@@ -172,7 +186,7 @@
     const items = list.length ? list.map(x => '<div class="lg-thw"><button type="button" class="lg-th' + (x.fid === LG.sel ? ' sel' : '') + '" data-lg-open="' + esc(x.fid) + '">' +
       '<span class="r1"><span class="nm">' + esc(name(x)) + '</span><span class="tm">' + esc(when(x.last_at)) + '</span></span>' +
       '<span class="last">' + esc(x.summary || '') + '</span><span class="chips2">' + noBook(x) + (x.stage ? '<span class="lg-chip ' + stCls(x.stage) + '">' + esc(x.stage) + '</span>' : '') +
-      '<span class="lg-chip f-' + esc(x.flag) + '">' + (x.sending ? '送る予約に入れました' : esc(FLAG[x.flag] || x.flag)) + '</span>' + (isAdmin() && x.member ? '<span class="lg-chip">担当 ' + esc(x.member) + '</span>' : '') + '</span></button>' + doneBtn(x, 'q') + '</div>').join('')
+      '<span class="lg-chip f-' + esc(x.flag) + '">' + (x.sending ? (sentPend(x.fid) ? '送っています…' : '処理中…') : LG.refused[x.fid] ? '⚠️ 送れませんでした' : esc(FLAG[x.flag] || x.flag)) + '</span>' + (isAdmin() && x.member ? '<span class="lg-chip">担当 ' + esc(x.member) + '</span>' : '') + '</span></button>' + doneBtn(x, 'q') + '</div>').join('')
       : '<div class="empty">ここに入る連絡はありません' + (LG.fil === 'wait' ? '。返事まちゼロ！🎉' : '') + '</div>';
     return '<div class="lg-talk' + (LG.showing ? ' showing' : '') + '"><section class="lg-list" aria-label="受信一覧"><div class="chips lg-fil">' + fil + '</div>' + items + '</section>' +
       '<section class="lg-conv" aria-label="トーク">' + (t ? viewConv(t) : '<div class="empty">一覧から1人えらんでください</div>') + '</section>' +
@@ -232,10 +246,11 @@
   function viewDraft(t) {
     const sent = sentPend(t.fid);   // 送ったばかりで、トークの書き直しを待っている間はボタンを出さない（二重に送らない）
     if (t.sending || sent) { const nx = waiting().find(x => x.fid !== t.fid && !sentPend(x.fid));   // 送ったあとはこの方のトークのまま。次へは自分で（Sales GO!-016）
-      return (t.sending ? '<div class="result wait">送る予約に入れました。送る前の見張りを通ったら送ります（1分ほど）。上のトークに先に出しています</div>'
+      return (t.sending ? (sentPend(t.fid) ? '<div class="result wait">送っています…（数秒〜1分ほど）。上のトークに先に出しています。送れなかったときは、ここと吹き出しに赤で理由が出ます</div>' : '<div class="result wait">処理中です…（数秒〜1分ほど）</div>')
         : '<div class="result ok">送りました。トークの更新を待っています（1〜2分）</div>') +
         (nx ? '<button type="button" class="go second lg-next" data-lg-open="' + esc(nx.fid) + '">次の返事まち（' + esc(name(nx)) + '）へ <span aria-hidden="true">›</span></button>' : ''); }
-    if (t.flag === 'done' || t.flag === 'auto' || t.flag === 'none') return '<div class="box ok">' + esc(t.done_note || FLAG[t.flag]) + '</div>';
+    const ref0 = LG.refused[t.fid] ? '<div class="box ng lg-refused">⚠️ 送れませんでした：' + esc(LG.refused[t.fid]) + '</div>' : '';
+    if (t.flag === 'done' || t.flag === 'auto' || t.flag === 'none') return ref0 + '<div class="box ok">' + esc(t.done_note || FLAG[t.flag]) + '</div>';
     if (!t.draft_id) return t.flag === 'hand' ? '<div class="box y">' + esc(t.done_note || '担当に任されました') + '。UTAGE のトークで返すか、下の直接返信から</div>'
       : '<div class="box y lg-noai">AIの案はまだありません。新しい連絡には、AIが作戦と返事の案を考えて1〜2分で出します。いますぐなら下の「AIに指示」へ。返事が要らなければ「対応完了」へ</div>' + askBox(t) + doneBtn(t);
     const hole = String(t.draft_text || '').indexOf('【ここに') >= 0;   // 分からない所は【ここに…】の穴。うめてから送る（Sales GO!-018）
@@ -243,17 +258,14 @@
     const head = '<div class="r1"><span class="lg-chip f-ai">AIの案</span><b>スキル「' + esc(t.draft_skill) + '」</b><span class="lg-lv l' + lv + '">Lv' + lv + ' ' + LV[lv] + '</span></div>';
     const pl = String(t.draft_plan || '').split('｜');
     const plan = t.draft_plan ? '<div class="lg-aiplan" aria-label="AIの作戦"><b>🧠 AIの作戦</b>' + [['気持ち', pl[0]], ['ねらい', pl[1]], ['次の一歩', pl[2]]].map(r => r[1] ? '<div class="r"><small>' + r[0] + '</small><span>' + esc(r[1]) + '</span></div>' : '').join('') + '</div>' : '';
-    const ta = plan + '<textarea id="lgDraft" rows="5" aria-label="返信の案"' + (canSend() ? '' : ' readonly') + '>' + esc((LG.late[t.fid] ? LATE : '') + t.draft_text) + '</textarea>' +
+    const ta = plan + '<textarea id="lgDraft" rows="5" aria-label="返信の案"' + (canSend() ? '' : ' readonly') + '>' + esc(LG.late[t.fid] ? withLate(t.draft_text) : t.draft_text) + '</textarea>' +
       (hole && canSend() ? '<div class="hint lg-hole">【ここに…】の所をうめてから「直して送る」で送ってください（そのままでは送れません）</div>' : '');
     if (!canSend()) return '<section class="lg-draft">' + head + ta + '<div class="hint">見るだけの段なので、ボタンはまだ出ません</div></section>';
-    if (t.flag === 'guard' && !LG.late[t.fid]) {
-      return '<section class="lg-draft guard"><div class="lg-guardbox"><h3>この返信、いま送ると不自然かも</h3><div>' + esc(t.guard_why || '時間がたっています') + '</div></div>' + head + ta +
-        '<div class="lg-btns"><button type="button" class="go" data-lg-act="skip" data-fid="' + esc(t.fid) + '">送らない（おすすめ）</button><button type="button" class="go second" data-lg-act="late" data-fid="' + esc(t.fid) + '">遅れたおわびに直す</button></div>' +
-        '<div class="hint">送る直前にも Mac mini がもう一度見ます。間に誰かが返していたら、直しても送りません</div></section>';
-    }
-    return '<section class="lg-draft">' + head + ta +
+    const ref = LG.refused[t.fid] ? '<div class="box ng lg-refused">⚠️ 送れませんでした：' + esc(LG.refused[t.fid]) + '</div>' : '';
+
+    return '<section class="lg-draft">' + ref + (canSend() && (t.flag === 'guard' || lateWhy(t)) ? '<div class="hint lg-latebox">⏰ ' + esc(t.flag === 'guard' ? (t.guard_why || '時間がたっています') : lateWhy(t)) + '。おわびを入れたいときは、案を直して「直して送る」へ（そのままでも送れます）</div>' : '') + head + ta +
       '<div class="lg-btns"><button type="button" class="go" data-lg-act="send" data-fid="' + esc(t.fid) + '"' + (LG.late[t.fid] || hole ? ' hidden' : '') + '>このまま送る</button>' +
-      '<button type="button" class="go' + (LG.late[t.fid] || hole ? '' : ' second') + '" data-lg-act="edit" data-fid="' + esc(t.fid) + '">直して送る（AIが覚える）</button>' +
+      '<button type="button" class="go' + (LG.late[t.fid] || hole ? '' : ' second') + '" data-lg-act="edit" data-fid="' + esc(t.fid) + '">' + '直して送る（AIが覚える）' + '</button>' +
       '<button type="button" class="go second" data-lg-act="skip" data-done="1" data-fid="' + esc(t.fid) + '">✅ 対応完了（返さない）</button><button type="button" class="go second" data-lg-act="hand" data-fid="' + esc(t.fid) + '">担当に任せる</button></div>' +
       (lv < 3 && t.draft_next ? '<div class="hint">あと <b>' + esc(t.draft_next) + '回</b> 直されずに送れたら、このスキルは Lv' + (lv + 1) + '（' + LV[lv + 1] + '）に' + (lv === 2 ? '（SHUHEYのOKつき）' : '') + '</div>' : '') +
       (t.draft_skill === 'AIが考えた返事' || !t.draft_id || /^ai:/.test(t.draft_id) ? askBox(t) : '') + '</section>';
@@ -454,7 +466,7 @@
     const sends = choice === 'send' || choice === 'edit' || choice === 'direct';
     // 送る文は押した瞬間にトークへ（Sales GO!-016）。「このまま送る」は案の文、ほかは書いた文
     const p = sends ? pendAdd(fid, choice === 'send' ? t.draft_text : text) : null;
-    if (p) { LG.busy = fid; t.sending = '1'; view(); showChat(); }
+    if (p) { LG.busy = fid; t.sending = '1'; delete LG.refused[fid]; view(); showChat(); }
     const j = await api('line_decide', Object.assign({ client_id: cid('lg'), fid, choice, draft_id: t.draft_id || '', text: text || '' }, extra || {}));
     LG.busy = '';
     if (!j.ok) {   // 受け付けられなかった：吹き出しを消して、書いた文は直接返信の欄に戻す
@@ -464,7 +476,7 @@
     if (choice === 'skip') { t.sending = ''; t.flag = 'done'; t.done_note = '対応完了にしました'; t.draft_id = ''; } else t.sending = '1';   // 対応完了は、押したらすぐ返事まちから消す（Sales GO!-018）
     delete LG.late[fid];
     if (sends) {
-      toast('送る予約に入れました。トークに先に出しています');   // 送ったあとはこの方のトークのまま（次へは下のボタンで）
+      toast('送っています…トークに先に出しています');   // 送ったあとはこの方のトークのまま（次へは下のボタンで）
     } else {
       const next = waiting().find(x => x.fid !== fid);
       toast(choice === 'skip' ? '対応完了にしました ✅ 新しい連絡が来たら、また返事まちに出ます' : '担当に任せました');
@@ -472,12 +484,17 @@
     }
     view(); syncTab();
     poll(j.id, q => {
-      if (q.status === 'timeout') { toast(TIMEOUT_TEXT); return; }
-      t.sending = ''; t.flag = q.status === 'done' ? (choice === 'hand' ? 'hand' : 'done') : t.flag;
-      t.done_note = (q.result_title || '') + (q.result_lines ? '：' + q.result_lines : '');
+      if (q.status === 'timeout') { toast(TIMEOUT_TEXT); load(); return; }
+      // 待つ間に一覧を読み直していると、t は古いもの。いまの一覧の同じ方にも結果を重ねる（Sales GO!-018：止まったのに「送る予約」のまま残った件）
+      [t, th(fid)].filter((x, i, a) => x && a.indexOf(x) === i).forEach(x => {
+        x.sending = ''; x.flag = q.status === 'done' ? (choice === 'hand' ? 'hand' : 'done') : x.flag;
+        x.done_note = (q.result_title || '') + (q.result_lines ? '：' + q.result_lines : '');
+      });
+      if (sends) { if (q.status === 'done') delete LG.refused[fid]; else LG.refused[fid] = (q.result_title || '送れませんでした') + (q.result_lines ? '：' + q.result_lines : ''); }
       if (p) { if (q.status === 'done') { pendSet(fid, p.id, { st: 'ok' }); syncSoon(); } else pendSet(fid, p.id, { st: 'ng', why: (q.result_title || '送れませんでした') + (q.result_lines ? '（' + q.result_lines + '）' : '') }); }
       if (q.status !== 'done') toast((q.result_title || '送れませんでした') + (q.result_lines ? '（' + q.result_lines + '）' : ''));
       if (TAB === 'line') view(); syncTab();
+      setTimeout(() => load(), 1500);   // 結果のあとに一覧も新しくする（表示が古いまま残らないように）
     });
   }
 
@@ -544,7 +561,7 @@
     if (ac) {
       const fid = ac.dataset.fid, x = th(fid), ta = document.getElementById('lgDraft'), a = ac.dataset.lgAct;
       if (!x) return true;
-      if (a === 'late') { LG.late[fid] = 1; view(); const n = document.getElementById('lgDraft'); if (n) { n.focus(); n.setSelectionRange(0, LATE.length); } toast('おわびを足しました。確かめて「直して送る」へ'); return true; }
+      if (a === 'late') { LG.late[fid] = 1; view(); const n = document.getElementById('lgDraft'); if (n) { n.focus(); const i = Math.max(0, n.value.indexOf(LATE)); n.setSelectionRange(i, i + LATE.length); } toast('おわびを足しました。確かめて「直して送る」へ'); return true; }
       if (a === 'edit') {
         const v = ta ? ta.value : '';
         if (!LG.late[fid] && v === x.draft_text) { if (ta) ta.focus(); toast('案を直してから、もう一度押してください'); return true; }
