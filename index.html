@@ -506,7 +506,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 // 受け口（Apps Script のウェブアプリ）の URL。つなぎ込みのときに入れる（「受け口との約束」の文書）。空の間は見本（?demo=1）以外は「準備中」。
 const API = 'https://script.google.com/macros/s/AKfycbyV3LTGfm4GUQIg3ocngJ7SvXdnqpk4_4VtG5A4_613J6Si5zszXif1HVpjvcdnpfAa/exec';
 // Cloudflare の中継（Sales GO!-020 段1）。空なら今までどおり GAS へ直接。?api=gas で開くとこの端末だけ GAS へ戻せる
-const RELAY = '';
+const RELAY = 'https://sales-go-relay.cheersgo-b32ae6.workers.dev/';
 const READS = { me: 1, line_inbox: 1 };
 let FRESH_UNTIL = 0;          // この時刻までは、読みを中継の控えではなく新しい答えで取る
 const DISCLAIMER = '価格・プラン・サポート範囲は営業Q&A正ナレッジが根拠です。値引き・支払条件の個別のご相談は会社へ引き継いでください';
