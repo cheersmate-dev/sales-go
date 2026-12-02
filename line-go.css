@@ -281,3 +281,38 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .lg-pend-why { align-self: flex-end; max-width: 86%; font-size: 12px; font-weight: 700; color: #fff; background: rgba(160,20,40,.85); padding: 4px 9px; border-radius: 10px; }
 .lg-next { display: block; width: 100%; margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .lg-b.pend.wait time { animation: none; } }
+
+/* Sales GO!-018（2026-12-02）AIの作戦・対応完了 */
+.lg-thw { position: relative; }
+.lg-thw:has(.lg-done) .lg-th { padding-bottom: 52px; }
+.lg-done { display: block; width: 100%; margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--lg-green); background: var(--card); color: var(--ink); font-weight: 800; font-size: 14px; }
+.lg-done.q { position: absolute; right: 10px; bottom: 10px; width: auto; margin: 0; padding: 6px 10px; font-size: 12.5px; border-radius: 999px; }
+.lg-done:active { transform: scale(.97); }
+.lg-aiplan { background: var(--card); border: 1px dashed rgba(6,199,85,.55); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; display: grid; gap: 3px; }
+.lg-aiplan > b { font-size: 13px; }
+.lg-aiplan .r { display: grid; grid-template-columns: 5em 1fr; gap: 6px; font-size: 13px; }
+.lg-aiplan small { color: var(--sub); }
+.lg-draft .lg-hole { color: var(--ink); font-weight: 700; }
+
+/* Sales GO!-018 スマホのトーク：中のスクロールをやめて、画面ぜんたいの1本に（2026-12-02 SHUHEY「スクロールがしづらい」） */
+@media (max-width: 999px) {
+  .lg-chat-b { max-height: none; overflow: visible; overscroll-behavior: auto; }
+  .lg-draft textarea { min-height: 0; overflow: hidden; resize: none; }
+}
+.lg-older { display: block; width: 100%; margin: 0 0 4px; padding: 10px; border: 0; border-radius: 12px; background: rgba(3,17,71,.35); color: #fff; font-weight: 800; font-size: 13.5px; }
+
+/* Sales GO!-018 AIに指示 */
+.lg-ask { margin-top: 10px; padding: 10px; border-radius: 12px; background: var(--card); border: 1.5px solid rgba(124,92,255,.45); display: grid; gap: 8px; }
+.lg-ask label { display: grid; gap: 2px; }
+.lg-ask label b { font-size: 14px; }
+.lg-ask label span { font-size: 12px; color: var(--sub); }
+.lg-ask .r { display: flex; gap: 8px; align-items: stretch; }
+.lg-ask textarea { flex: 1; min-height: 52px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--card); color: var(--ink); font-size: 16px; }
+.lg-mic { flex: none; width: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: 22px; }
+.lg-mic.on { background: #ffe3e3; border-color: #e5484d; animation: lgPulse 1s infinite; }
+@keyframes lgPulse { 50% { transform: scale(1.06); } }
+.lg-ask.busy { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; }
+@media (prefers-reduced-motion: reduce) { .lg-mic.on { animation: none; } }
+.lg-spin { width: 16px; height: 16px; flex: none; border: 2.5px solid rgba(124,92,255,.25); border-top-color: #7c5cff; border-radius: 50%; animation: lgRot .8s linear infinite; }
+@keyframes lgRot { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lg-spin { animation-duration: 2.4s; } }

@@ -5,7 +5,7 @@
 // index.html のあとで呼ばれる関数だけを置く（D・api・esc などは index.html のもの）。
 (function () {
   'use strict';
-  const LG = { D: null, sub: 'talk', sel: '', fil: 'all', showing: false, err: '', loading: false, late: {}, edit: '', pend: {}, busy: '' };
+  const LG = { more: {}, asking: {}, D: null, sub: 'talk', sel: '', fil: 'all', showing: false, err: '', loading: false, late: {}, edit: '', pend: {}, busy: '' };
   const FLAG = { ai: 'AIの案', guard: '送る前に確認', human: '人が見る', hand: '任された', auto: '自動で返した', none: '返事不要', done: '対応済み' };
   const WAIT = { ai: 1, guard: 1, human: 1, hand: 1 };
   const FILTERS = [['all', 'すべて'], ['wait', '返事まち'], ['ai', 'AIの案'], ['guard', '送る前に確認'], ['human', '人が見る'], ['done', '済み']];
@@ -20,6 +20,7 @@
   const AFTER = { cancel: 'お礼を送ったら、面談を自動でキャンセルにする', hand: '担当に任せる（面談はそのまま）', none: 'なにもしない' };   // 期限の無い作戦（Sales GO!-012）
   const noDl = tc => !!tc && (tc.deadline === false || tc.key === 'price_decline');
   const WD = '日月火水木金土';
+  const CHAT_N = 5;   // スマホで最初に出すトークの数
   const LATE = '返信がおそくなってしまい、すみません！\n';
   const NOISE = { 'その他': 1, '関係なし': 1, 'なし': 1, '不明': 1 };
 
@@ -149,10 +150,14 @@
     if (LG.D.mode !== 'send') h += '<div class="box info lg-readonly">いまは<b>見るだけ</b>の段です。返信は UTAGE のトークから。ボタンで送れるようになったら、ここに出ます。</div>';
     h += LG.sub === 'stall' ? viewStall() : LG.sub === 'bridge' ? viewBridge() : LG.sub === 'skills' ? viewSkills() : LG.sub === 'rules' ? viewRules() : viewTalk();
     h += '<div class="note lg-upd">LINE GO! の一覧の更新 ' + esc(LG.D.updated_at ? mdt(LG.D.updated_at) : '未取得') + '（Mac mini が1分おきに書き直します）</div>';
-    const keep = ['lgDirect', 'lgDraft'].map(k => { const e = document.getElementById(k); return e ? { k, v: e.value, f: document.activeElement === e } : null; }).filter(Boolean), was = v.dataset.sel;
+    const keep = ['lgDirect', 'lgDraft', 'lgAsk'].filter(k => !(LG.fresh && k !== 'lgDirect')).map(k => { const e = document.getElementById(k); return e ? { k, v: e.value, f: document.activeElement === e } : null; }).filter(Boolean), was = v.dataset.sel;
     v.innerHTML = h; v.dataset.sel = LG.sel;
+    LG.fresh = false;
     if (was === LG.sel) keep.forEach(o => { const e = document.getElementById(o.k); if (e && !e.readOnly) { e.value = o.v; if (o.f) e.focus(); } });   // 本物のトークを取り直しても、書きかけは消さない（Sales GO!-016）
     const c = document.getElementById('lgChat'); if (c) c.scrollTop = c.scrollHeight;
+    if (window.innerWidth < 1000) {   // スマホ：案の欄も中でスクロールさせず、文の長さまで広げる（スクロールは画面ぜんたいの1本だけ）
+      const ta = document.getElementById('lgDraft'); if (ta) { const fit = () => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; }; fit(); ta.addEventListener('input', fit); }
+    }
   }
 
   function viewTalk() {
@@ -162,10 +167,10 @@
     if (!LG.sel && list[0] && window.innerWidth >= 1000) LG.sel = list[0].fid;
     const t = th(LG.sel);
     const fil = FILTERS.map(([k, n]) => '<button type="button" data-lg-fil="' + k + '" class="' + (LG.fil === k ? 'on' : '') + '">' + n + '<span class="n">' + all.filter(x => k === 'all' || (k === 'wait' ? WAIT[x.flag] : k === 'done' ? /done|auto|none/.test(x.flag) : x.flag === k)).length + '</span></button>').join('');
-    const items = list.length ? list.map(x => '<button type="button" class="lg-th' + (x.fid === LG.sel ? ' sel' : '') + '" data-lg-open="' + esc(x.fid) + '">' +
+    const items = list.length ? list.map(x => '<div class="lg-thw"><button type="button" class="lg-th' + (x.fid === LG.sel ? ' sel' : '') + '" data-lg-open="' + esc(x.fid) + '">' +
       '<span class="r1"><span class="nm">' + esc(name(x)) + '</span><span class="tm">' + esc(when(x.last_at)) + '</span></span>' +
       '<span class="last">' + esc(x.summary || '') + '</span><span class="chips2">' + noBook(x) + (x.stage ? '<span class="lg-chip ' + stCls(x.stage) + '">' + esc(x.stage) + '</span>' : '') +
-      '<span class="lg-chip f-' + esc(x.flag) + '">' + (x.sending ? '送る予約に入れました' : esc(FLAG[x.flag] || x.flag)) + '</span>' + (isAdmin() && x.member ? '<span class="lg-chip">担当 ' + esc(x.member) + '</span>' : '') + '</span></button>').join('')
+      '<span class="lg-chip f-' + esc(x.flag) + '">' + (x.sending ? '送る予約に入れました' : esc(FLAG[x.flag] || x.flag)) + '</span>' + (isAdmin() && x.member ? '<span class="lg-chip">担当 ' + esc(x.member) + '</span>' : '') + '</span></button>' + doneBtn(x, 'q') + '</div>').join('')
       : '<div class="empty">ここに入る連絡はありません' + (LG.fil === 'wait' ? '。返事まちゼロ！🎉' : '') + '</div>';
     return '<div class="lg-talk' + (LG.showing ? ' showing' : '') + '"><section class="lg-list" aria-label="受信一覧"><div class="chips lg-fil">' + fil + '</div>' + items + '</section>' +
       '<section class="lg-conv" aria-label="トーク">' + (t ? viewConv(t) : '<div class="empty">一覧から1人えらんでください</div>') + '</section>' +
@@ -179,6 +184,17 @@
     return t.line_name ? t.line_name + ' さん' : 'LINEの友だち（名前を読みこみ中）';
   }
   const noBook = t => booked(t) ? '' : '<span class="lg-chip nobook">予約なし</span>';
+  // 対応完了（Sales GO!-018・2026-12-02 SHUHEY「対応完了済みだっていうのをポチッと押したら消える」）。中身は「返さない」と同じ記録（お客様には何も送らない）。
+  // 押すと返事まちから消え、お客様から新しい連絡が来たら、また返事まちに出る
+  // AIに指示（Sales GO!-018・2026-12-02 SHUHEY「クロードに指示する感覚で、音声入力とか指示を出したらその通りに考えて」）。案を作り直すだけで、送るのは人が押したとき
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const askBox = t => !canSend() || t.sending || sentPend(t.fid) ? '' : LG.asking[t.fid]
+    ? '<div class="lg-ask busy" aria-live="polite"><span class="lg-spin" aria-hidden="true"></span> AIが考えています…「' + esc(LG.asking[t.fid]) + '」（30秒〜1分）</div>'
+    : '<div class="lg-ask"><label for="lgAsk"><b>🗣 AIに指示</b><span>声か文で。例「48時間見られるアーカイブを送って」「面談の候補を2つ出して」</span></label>' +
+      '<div class="r"><textarea id="lgAsk" rows="2" maxlength="300" placeholder="こう返して、と書く（マイクで話してもOK）"></textarea>' + (SR ? '<button type="button" class="lg-mic" data-lg-mic="1" aria-label="声で指示する">🎤</button>' : '') + '</div>' +
+      '<button type="button" class="go second" data-lg-ask="' + esc(t.fid) + '">✨ AIに作り直してもらう</button></div>';
+  const doneBtn = (t, k) => canSend() && WAIT[t.flag] && t.flag !== 'hand' && !t.sending && !sentPend(t.fid)
+    ? '<button type="button" class="lg-done' + (k === 'q' ? ' q' : '') + '" data-lg-act="skip" data-done="1" data-fid="' + esc(t.fid) + '" aria-label="' + esc(name(t)) + ' を対応完了にする">✅ 対応完了</button>' : '';
 
   function viewConv(t) {
     const s = step(t);
@@ -190,8 +206,11 @@
     const chip = v => v && !NOISE[v] ? '<span class="lg-chip">' + esc(v) + '</span>' : '';   // 「その他」「関係なし」は出さない（2026-11-28）
     if (ms.length || pd.length) {   // トークの中身（最新20通・2026-11-28 SHUHEY）＋送ったばかりの吹き出し（Sales GO!-016）
       let day = '';
-      h += '<section class="lg-chat" aria-label="トーク"><div class="lg-chat-h"><b>トーク</b><span>' + (ms.length ? '最新' + ms.length + '通' : '送ったばかり') + '</span>' + chip(t.intent) + chip(t.action) + '</div><div class="lg-chat-b" id="lgChat">' +
-        ms.map(m => { const d = String(m.at).slice(0, 10), sep = d !== day ? '<div class="lg-day">' + esc(md(d)) + '</div>' : ''; day = d;
+      // スマホはトークの中にスクロールを作らない（画面ぜんたいの1本だけ・Sales GO!-018 SHUHEY「スクロールがしづらい」）。新しい5通を出し、前のやり取りはボタンで開く
+      const phone = window.innerWidth < 1000, cut = phone && !LG.more[t.fid] && ms.length > CHAT_N ? ms.length - CHAT_N : 0;
+      const older = cut ? '<button type="button" class="lg-older" data-lg-more="' + esc(t.fid) + '">▲ 前のやり取りを見る（' + cut + '通）</button>' : '';
+      h += '<section class="lg-chat" aria-label="トーク"><div class="lg-chat-h"><b>トーク</b><span>' + (ms.length ? '最新' + ms.length + '通' : '送ったばかり') + '</span>' + chip(t.intent) + chip(t.action) + '</div><div class="lg-chat-b" id="lgChat">' + older +
+        ms.slice(cut).map(m => { const d = String(m.at).slice(0, 10), sep = d !== day ? '<div class="lg-day">' + esc(md(d)) + '</div>' : ''; day = d;
           return sep + '<div class="lg-b ' + (m.dir === 'out' ? 'out' : 'in') + (m.kind !== 'text' ? ' k' : '') + '"><p>' + esc(m.text) + '</p><time>' + esc(hm(m.at)) + '</time></div>'; }).join('') +
         pd.map(p => { const d = String(p.at).slice(0, 10), sep = d !== day ? '<div class="lg-day">' + esc(md(d)) + '</div>' : ''; day = d; return sep + pendBubble(p); }).join('') +
         '</div>' + (t.stop_reason ? '<div class="note">止めた理由：' + esc(t.stop_reason) + '</div>' : '') +
@@ -215,10 +234,15 @@
         : '<div class="result ok">送りました。トークの更新を待っています（1〜2分）</div>') +
         (nx ? '<button type="button" class="go second lg-next" data-lg-open="' + esc(nx.fid) + '">次の返事まち（' + esc(name(nx)) + '）へ <span aria-hidden="true">›</span></button>' : ''); }
     if (t.flag === 'done' || t.flag === 'auto' || t.flag === 'none') return '<div class="box ok">' + esc(t.done_note || FLAG[t.flag]) + '</div>';
-    if (!t.draft_id) return t.flag === 'hand' ? '<div class="box y">' + esc(t.done_note || '担当に任されました') + '。UTAGE のトークで返すか、下の直接返信から</div>' : '<div class="box y">AIの案はありません。人が見る連絡です</div>';
+    if (!t.draft_id) return t.flag === 'hand' ? '<div class="box y">' + esc(t.done_note || '担当に任されました') + '。UTAGE のトークで返すか、下の直接返信から</div>'
+      : '<div class="box y lg-noai">AIの案はまだありません。新しい連絡には、AIが作戦と返事の案を考えて1〜2分で出します。いますぐなら下の「AIに指示」へ。返事が要らなければ「対応完了」へ</div>' + askBox(t) + doneBtn(t);
+    const hole = String(t.draft_text || '').indexOf('【ここに') >= 0;   // 分からない所は【ここに…】の穴。うめてから送る（Sales GO!-018）
     const lv = +t.draft_lv || 1;
     const head = '<div class="r1"><span class="lg-chip f-ai">AIの案</span><b>スキル「' + esc(t.draft_skill) + '」</b><span class="lg-lv l' + lv + '">Lv' + lv + ' ' + LV[lv] + '</span></div>';
-    const ta = '<textarea id="lgDraft" rows="5" aria-label="返信の案"' + (canSend() ? '' : ' readonly') + '>' + esc((LG.late[t.fid] ? LATE : '') + t.draft_text) + '</textarea>';
+    const pl = String(t.draft_plan || '').split('｜');
+    const plan = t.draft_plan ? '<div class="lg-aiplan" aria-label="AIの作戦"><b>🧠 AIの作戦</b>' + [['気持ち', pl[0]], ['ねらい', pl[1]], ['次の一歩', pl[2]]].map(r => r[1] ? '<div class="r"><small>' + r[0] + '</small><span>' + esc(r[1]) + '</span></div>' : '').join('') + '</div>' : '';
+    const ta = plan + '<textarea id="lgDraft" rows="5" aria-label="返信の案"' + (canSend() ? '' : ' readonly') + '>' + esc((LG.late[t.fid] ? LATE : '') + t.draft_text) + '</textarea>' +
+      (hole && canSend() ? '<div class="hint lg-hole">【ここに…】の所をうめてから「直して送る」で送ってください（そのままでは送れません）</div>' : '');
     if (!canSend()) return '<section class="lg-draft">' + head + ta + '<div class="hint">見るだけの段なので、ボタンはまだ出ません</div></section>';
     if (t.flag === 'guard' && !LG.late[t.fid]) {
       return '<section class="lg-draft guard"><div class="lg-guardbox"><h3>この返信、いま送ると不自然かも</h3><div>' + esc(t.guard_why || '時間がたっています') + '</div></div>' + head + ta +
@@ -226,10 +250,11 @@
         '<div class="hint">送る直前にも Mac mini がもう一度見ます。間に誰かが返していたら、直しても送りません</div></section>';
     }
     return '<section class="lg-draft">' + head + ta +
-      '<div class="lg-btns"><button type="button" class="go" data-lg-act="send" data-fid="' + esc(t.fid) + '"' + (LG.late[t.fid] ? ' hidden' : '') + '>このまま送る</button>' +
-      '<button type="button" class="go' + (LG.late[t.fid] ? '' : ' second') + '" data-lg-act="edit" data-fid="' + esc(t.fid) + '">直して送る（AIが覚える）</button>' +
-      '<button type="button" class="go second" data-lg-act="skip" data-fid="' + esc(t.fid) + '">返さない</button><button type="button" class="go second" data-lg-act="hand" data-fid="' + esc(t.fid) + '">担当に任せる</button></div>' +
-      (lv < 3 && t.draft_next ? '<div class="hint">あと <b>' + esc(t.draft_next) + '回</b> 直されずに送れたら、このスキルは Lv' + (lv + 1) + '（' + LV[lv + 1] + '）に' + (lv === 2 ? '（SHUHEYのOKつき）' : '') + '</div>' : '') + '</section>';
+      '<div class="lg-btns"><button type="button" class="go" data-lg-act="send" data-fid="' + esc(t.fid) + '"' + (LG.late[t.fid] || hole ? ' hidden' : '') + '>このまま送る</button>' +
+      '<button type="button" class="go' + (LG.late[t.fid] || hole ? '' : ' second') + '" data-lg-act="edit" data-fid="' + esc(t.fid) + '">直して送る（AIが覚える）</button>' +
+      '<button type="button" class="go second" data-lg-act="skip" data-done="1" data-fid="' + esc(t.fid) + '">✅ 対応完了（返さない）</button><button type="button" class="go second" data-lg-act="hand" data-fid="' + esc(t.fid) + '">担当に任せる</button></div>' +
+      (lv < 3 && t.draft_next ? '<div class="hint">あと <b>' + esc(t.draft_next) + '回</b> 直されずに送れたら、このスキルは Lv' + (lv + 1) + '（' + LV[lv + 1] + '）に' + (lv === 2 ? '（SHUHEYのOKつき）' : '') + '</div>' : '') +
+      (t.draft_skill === 'AIが考えた返事' || !t.draft_id || /^ai:/.test(t.draft_id) ? askBox(t) : '') + '</section>';
   }
 
   function viewFacts(t) {
@@ -432,12 +457,13 @@
       if (p) { pendDrop(fid, p.id); t.sending = ''; view(); if (choice === 'direct') { const d = document.getElementById('lgDirect'); if (d) d.value = text; } }
       toast(errMsg(j)); return;
     }
-    t.sending = '1'; delete LG.late[fid];
+    if (choice === 'skip') { t.sending = ''; t.flag = 'done'; t.done_note = '対応完了にしました'; t.draft_id = ''; } else t.sending = '1';   // 対応完了は、押したらすぐ返事まちから消す（Sales GO!-018）
+    delete LG.late[fid];
     if (sends) {
       toast('送る予約に入れました。トークに先に出しています');   // 送ったあとはこの方のトークのまま（次へは下のボタンで）
     } else {
       const next = waiting().find(x => x.fid !== fid);
-      toast(choice === 'skip' ? '返さないにしました' : '担当に任せました');
+      toast(choice === 'skip' ? '対応完了にしました ✅ 新しい連絡が来たら、また返事まちに出ます' : '担当に任せました');
       if (next) { LG.sel = next.fid; } else { LG.showing = false; }
     }
     view(); syncTab();
@@ -451,12 +477,44 @@
     });
   }
 
+  async function ask(fid, text) {
+    const t = th(fid); if (!t || LG.asking[fid]) return;
+    LG.asking[fid] = text.slice(0, 40); view();
+    const j = await api('line_decide', { client_id: cid('lg'), fid, choice: 'ask', draft_id: t.draft_id || '', text });
+    if (!j.ok) { delete LG.asking[fid]; view(); const a = document.getElementById('lgAsk'); if (a) a.value = text; toast(errMsg(j)); return; }
+    poll(j.id, q => {
+      delete LG.asking[fid];
+      if (q.status === 'done') {
+        let r = {}; try { r = JSON.parse(q.result_lines || '{}'); } catch (e) {}
+        if (r.text) { Object.assign(t, { draft_id: r.id, draft_text: r.text, draft_plan: r.plan || '', draft_skill: r.skill || 'AIが考えた返事', draft_lv: t.draft_lv || '1', flag: 'ai' }); delete LG.late[fid]; LG.fresh = true; }
+        toast('AIが案を作り直しました ✨ 確かめて送ってください');
+      } else { toast(q.status === 'timeout' ? TIMEOUT_TEXT : (q.result_title || '作り直せませんでした') + (q.result_lines ? '（' + q.result_lines + '）' : '')); }
+      if (TAB === 'line') view();
+      const d = document.getElementById('lgDraft'); if (d && q.status === 'done') d.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+  }
+  let rec = null;
+  function mic(btn) {   // 声で指示（ブラウザの音声入力。話した文が欄に入る。送るのは「AIに作り直してもらう」を押したとき）
+    if (!SR) return;
+    if (rec) { rec.stop(); return; }
+    const a = document.getElementById('lgAsk'); if (!a) return;
+    rec = new SR(); rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = false;
+    const base = a.value ? a.value + ' ' : '';
+    rec.onresult = ev => { a.value = base + Array.from(ev.results).map(x => x[0].transcript).join(''); };
+    rec.onend = () => { rec = null; btn.classList.remove('on'); };
+    rec.onerror = () => { rec = null; btn.classList.remove('on'); toast('声が聞き取れませんでした。キーボードのマイクでも入れられます'); };
+    btn.classList.add('on'); rec.start();
+  }
+
   function click(e) {
     const t = e.target;
     const op = t.closest('[data-lg-open]');
     if (op) { if (!LG.showing && window.innerWidth < 1000) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} } LG.sel = op.dataset.lgOpen; LG.sub = 'talk'; LG.showing = true; if (LG.fil !== 'all' && !(th(LG.sel) && (LG.fil === 'wait' ? WAIT[th(LG.sel).flag] : th(LG.sel).flag === LG.fil))) LG.fil = 'all'; if (TAB !== 'line') showTab('line'); else view(); window.scrollTo(0, 0); return true; }
     const go = t.closest('[data-lg-go]'); if (go) { LG.sub = 'talk'; LG.fil = 'wait'; LG.showing = false; showTab('line'); return true; }
     const sb = t.closest('[data-lg-sub]'); if (sb) { LG.sub = sb.dataset.lgSub; if (TAB !== 'line') showTab('line'); else view(); return true; }
+    const ak = t.closest('[data-lg-ask]'); if (ak) { const v = ((document.getElementById('lgAsk') || {}).value || '').trim(); if (!v) { nudge('#lgAsk', 'AIへの指示を書いてください'); return true; } ask(ak.dataset.lgAsk, v); return true; }
+    const mc = t.closest('[data-lg-mic]'); if (mc) { mic(mc); return true; }
+    const mo = t.closest('[data-lg-more]'); if (mo) { const y = window.scrollY, hb = document.documentElement.scrollHeight; LG.more[mo.dataset.lgMore] = 1; view(); window.scrollTo(0, y + document.documentElement.scrollHeight - hb); return true; }   // 開いても、いま見ている吹き出しの位置はそのまま
     const fl = t.closest('[data-lg-fil]'); if (fl) { LG.fil = fl.dataset.lgFil; view(); return true; }
     if (t.closest('[data-lg-back]')) { back(); return true; }
     const te = t.closest('[data-lg-tedit]'); if (te) { LG.edit = te.dataset.lgTedit; view(); const a = document.querySelector('.lg-sit.edit'); if (a) a.scrollIntoView({ block: 'start' }); return true; }
@@ -515,6 +573,9 @@
         draft_text: '◯◯様\n先日は面談のお時間をいただき、ありがとうございました！\nその後、ご検討の中で気になっていることや、もう少し聞いてみたいことはありませんか？\nどんな小さなことでも、このLINEで気軽に送ってくださいね😊' }),
       T({ fid: 'Ufdemo99', line_name: 'さくら🌸', last_at: at(0, 11, 30), summary: '12/3の14時か、12/4の夜はどうですか？', intent: '希望の日時', flag: 'human', stage: 'セミナー参加' }),
       T({ fid: 'Ufdemo98', line_name: 'Yuki', last_at: at(0, 9, 17), count: '2', summary: '海外在住なので、何か自分にできることがあるのでは？と思って…', intent: 'その他', action: '関係なし', flag: 'human', stage: '' }),
+      T({ fid: 'Ufdemo97', line_name: 'Sachi', last_at: at(0, 7, 7), summary: 'アーカイブ視聴中に眠ってしまいました。もう一度見たいです', intent: 'その他', flag: 'ai', stage: '', stop_reason: 'お客様が自分で書いた文（自動では返していない）',
+        draft_id: 'ai:Ufdemo97:x', draft_skill: 'AIが考えた返事', draft_lv: '1', draft_next: '10', draft_plan: '興味は強い・眠って申し訳ない｜気軽にもう一度見てもらい、熱を保つ｜アーカイブを再送→面談の案内',
+        draft_text: '◯◯さん、ご連絡ありがとうございます😊\nお疲れのところ見てくださって、うれしいです！眠ってしまうこともありますよね、気にしないでください。\n\nもう一度ご覧いただけるよう、こちらからどうぞ👇\n【ここにアーカイブのURL】\n\n「素敵な働き方」と感じていただけたなら、見終わったあとに個別でお話しする時間もご用意できます。気になったことがあれば、いつでも聞いてくださいね！' }),
       T({ fid: 'Ufdemo07', applicant_id: 'demo07', last_at: at(0, 8, 2), summary: 'リンク届きました！ありがとうございます', intent: '届いたか確認', flag: 'auto', action: '自動で返した（Lv3）', stage: 'ロードマップ面談' }),
       T({ fid: 'Ufdemo01', applicant_id: 'demo01', last_at: at(0, 10), count: '', summary: '止まっています：面談の時間を過ぎた・ヒアリングも未', intent: '作戦', flag: 'ai', stage: '面談時刻を過ぎた（参加状況は未記録）・ヒアリング未',
         draft_id: 'tc:noshow_nohearing:demo01:x', draft_skill: '作戦：期限つきで、もう一度えらんでもらう', draft_lv: '1', draft_next: '7', draft_text: TC1.split('{期限}').join(dl2) }),
@@ -556,6 +617,7 @@
           ['in', 0, 12, 40, '今夜のZoom、スマホからでも入れますか？'], ['in', 0, 12, 41, '［スタンプ］', 'sticker']].map(m => ({ dir: m[0], at: at(m[1], m[2], m[3]), text: m[4], kind: m[5] || 'text' })),
         Ufdemo98: [['out', -2, 18, 0, '友だち追加ありがとうございます！無料セミナーのご案内です'], ['in', 0, 9, 15, 'はじめまして。いま海外に住んでいます'],
           ['in', 0, 9, 17, '海外在住なので、何か自分にできることがあるのでは？と思って登録しました。日本の仕事もしてみたいです']].map(m => ({ dir: m[0], at: at(m[1], m[2], m[3]), text: m[4], kind: 'text' })),
+        Ufdemo97: [['out', -1, 20, 0, '本日のセミナーのアーカイブです。期間限定なので、お早めにご覧ください！'], ['in', 0, 7, 7, '◯◯さん、アーカイブ視聴中に眠ってしまいました。\n最後まで拝見できず、もう一度視聴させていただけましたら幸いです。\n\nとても素敵な働き方だなぁととても興味があります☺️']].map(m => ({ dir: m[0], at: at(m[1], m[2], m[3]), text: m[4], kind: 'text' })),
         Ufdemo10: [['in', 0, 9, 5, '分割だと月いくらになりますか？12回くらいを考えています']].map(m => ({ dir: m[0], at: at(m[1], m[2], m[3]), text: m[4], kind: 'text' }))
       }
     };
@@ -563,7 +625,8 @@
   function demoApi(action, body) {
     if (action === 'line_inbox') return Promise.resolve(JSON.parse(JSON.stringify(LG.demo || (LG.demo = demoData(DEMO_D || {}, demoNow())))));
     if (action === 'line_decide') {
-      const id = 'demo-lg-' + Math.random().toString(36).slice(2, 8); DEMO_REQ[id] = { t: Date.now(), kind: 'lg', choice: body.choice };
+      const id = 'demo-lg-' + Math.random().toString(36).slice(2, 8); DEMO_REQ[id] = { t: Date.now(), kind: 'lg', choice: body.choice, text: body.text, fid: body.fid };
+      if (body.choice === 'ask') return Promise.resolve({ ok: true, id });
       const dm = LG.demo, x = dm && dm.threads.find(y => y.fid === body.fid);   // 見本：送った文を「本物のトーク」にも足す（次の読み直しで入れ替わるのを見せる）
       if (x && /^(send|edit|direct)$/.test(body.choice)) { const tx = (body.choice === 'send' ? x.draft_text : body.text).split('◯◯').join('山田');
         (dm.talks[x.fid] = dm.talks[x.fid] || []).push({ dir: 'out', at: stamp(new Date()), text: tx, kind: 'text' }); x.flag = 'done'; x.draft_id = ''; x.done_note = '（見本）送りました'; }
@@ -575,7 +638,13 @@
   }
   function demoRequest(q, id) {
     if (!q || q.kind !== 'lg') return null;
-    const n = { send: '（見本）送りました', edit: '（見本）直した文を送りました', direct: '（見本）送りました', skip: '返さないにしました', hand: '担当に任せました' }[q.choice];
+    if (q.choice === 'ask') {   // 見本：指示に「アーカイブ」があれば、資料タブの48時間のアーカイブで作り直したふり
+      const arc = /アーカイブ/.test(q.text || '');
+      return { ok: true, request: { id, status: 'done', result_title: 'AIが案を作り直しました', result_lines: JSON.stringify({ id: 'ai:' + q.fid + ':ask', skill: 'AIが考えた返事', plan: arc ? 'もう一度見たい・興味は強い｜48時間のうちに見てもらう｜アーカイブ→見終わったら面談へ' : 'ご連絡の気持ちを受けとめる｜指示どおりに返す｜次の一歩をそっと案内',
+        text: arc ? '◯◯さん、ご連絡ありがとうございます😊\n眠ってしまうこと、ありますよね！気にしないでください。\n\nもう一度ご覧いただけるアーカイブをお送りしますね👇\nhttps://example.com/archive（見本）\n※開いてから48時間ご覧いただけます\n\n見終わったら、ぜひ感想を聞かせてください。気になったことがあれば、個別にお話しする時間もご用意できます！'
+          : '◯◯さん、ご連絡ありがとうございます😊\n（見本：ここに、指示「' + String(q.text || '').slice(0, 30) + '」どおりの返事が入ります）' }) } };
+    }
+    const n = { send: '（見本）送りました', edit: '（見本）直した文を送りました', direct: '（見本）送りました', skip: '対応完了にしました', hand: '担当に任せました' }[q.choice];
     return { ok: true, request: { id, status: 'done', result_title: n, result_lines: '見本なので、どこにも送っていません' } };
   }
 
