@@ -1719,10 +1719,19 @@ let toastT = 0;
 // お知らせは小さな動き16選の「トースト」で出す（GO!シリーズ全体-011）。色の点：できた＝緑・直してほしい＝赤・それ以外＝アプリの色
 const TOAST_WARN = /できません|できませんでした|失敗|エラー|送れません|読み込めません|受け付けられ|入れてください|貼ってください|選んでください|書いてください|過去になって|同じ担当|新しくなりました|直してから|つながりません|時間がかか/;
 const TOAST_OK = /しました|入れました|送りました|コピー|にしました|任せました|足しました|できました|届きました/;
-function toast(msg, kind) {
+function toast(msg, kind, ms) {
   const k = kind || (TOAST_WARN.test(msg) ? 'warn' : TOAST_OK.test(msg) ? 'ok' : 'info');
-  if (window.GoMotion) { GoMotion.toast(msg, { kind: k, ms: k === 'warn' ? 3600 : 2800 }); return; }
+  if (window.GoMotion) { GoMotion.toast(msg, { kind: k, ms: ms || (k === 'warn' ? 3600 : 2800) }); return; }
   const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2800);
+}
+// 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
+const SG_NEWS = [
+  { id: '2026-12-02-motion', date: '12/2', text: 'ボタンやお知らせに小さな動きがつきました。入れ忘れた欄はそっとゆれて、直し方を1行でお知らせします' }
+];
+function showNews() {
+  const n = SG_NEWS[0]; if (!n || DEMO || ls.get('news_seen') === n.id) return;
+  ls.set('news_seen', n.id);
+  toast('直しました（' + n.date + '）：' + n.text, 'info', 7000);
 }
 // 入れ忘れは、その欄を小さく1回ゆらして、下に直し方を1行（責めない・シェイク）。欄が見つからないときはトースト
 function nudge(el, msg) { el = typeof el === 'string' ? $(el) : el; if (el && window.GoMotion) GoMotion.shake(el, msg); else toast(msg, 'warn'); }
@@ -1759,6 +1768,7 @@ async function load(quiet) {
     if (m.stage) m.stage = String(m.stage).replace('ヒアリング未', 'ヒアリング済');
   });
   const first = !D; D = j; render();
+  if (first) showNews();
   if (first) { const v = $('#v-' + TAB); if (v) { v.classList.remove('gm-fadein'); void v.offsetWidth; v.classList.add('gm-fadein'); } }   // 骨組みから中身へふわっと
   if (window.LG) LG.load();   // LINE GO! は別に読む。失敗しても Sales GO! は止めない（Sales GO!-007）
 }
