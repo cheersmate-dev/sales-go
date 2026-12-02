@@ -418,6 +418,22 @@ details.rule .a li { margin: 3px 0; }
 .ask textarea { min-height: 44px; height: 46px; margin: 0; }
 .ask button { width: auto; padding: 11px 16px; }
 
+/* ---- この方についてAIに聞く（Sales GO!-022） ---- */
+.ca-btn { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; border: 1.5px dashed var(--accent);
+  background: var(--soft); color: var(--ink); font-weight: 800; font-size: 14px; cursor: pointer; }
+.ca-btn:hover { background: var(--card); }
+.ca-btn.sm { width: auto; margin: 6px 0 0; padding: 6px 12px; font-size: 13px; }
+.ca-wrap .intro b { color: var(--ink); }
+.ca-empty { color: var(--sub); font-size: 13px; text-align: center; padding: 18px 0; }
+.ca-ask { grid-template-columns: 1fr auto auto; }
+.ca-mic { width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); font-size: 20px; }
+.ca-mic.on { background: var(--badbg); border-color: var(--bad); animation: caPulse 1s ease-in-out infinite; }
+@keyframes caPulse { 50% { transform: scale(1.08); } }
+.ca-dots { display: inline-flex; gap: 3px; margin-right: 4px; vertical-align: middle; }
+.ca-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: caDot 1s infinite; }
+.ca-dots i:nth-child(2) { animation-delay: .15s; } .ca-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes caDot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
 /* ---- お知らせ・入口 ---- */
 /* 小さな動き16選（go-motion.js）の色をこのアプリの色にそろえる。html:root は go-motion の :root より強い（GO!シリーズ全体-011） */
 html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--ink); --gm-sub: var(--sub); --gm-line: var(--line); --gm-card: var(--card); --gm-soft: var(--soft); }
@@ -484,6 +500,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 <script>window.GO_MOTION = { dark: "auto" };   // 小さな動き16選の第1段（GO!シリーズ全体-011）</script>
 <script src="go-motion.js"></script>
 <script src="line-go.js"></script>
+<script src="case-ask.js"></script>
 <script>
 'use strict';
 // 受け口（Apps Script のウェブアプリ）の URL。つなぎ込みのときに入れる（「受け口との約束」の文書）。空の間は見本（?demo=1）以外は「準備中」。
@@ -928,7 +945,7 @@ function card(r) {
   if (r.report === 'done') b += '<span class="badge on">報告済み' + (r.report_summary ? '：' + esc(r.report_summary) : '') + '</span>';
   if (r.plan) b += '<span class="badge on">🗒 作戦会議あり</span>';
   let h = '<div class="card' + (OPEN === id ? ' open' : '') + '" data-id="' + esc(id) + '"><div class="row"><div class="tp"><span class="nm">' + custName(r) + '</span>' +
-    '<span class="when">' + esc(mdt(r.start)) + '</span></div><div class="sub">担当 ' + esc(r.member || '未確認') + '・' + esc(r.stage) + '</div><div class="badges">' + b + '</div>' + prepSummary(r) + '</div><div class="actions">' + prepHtml(r);   // 面談の準備をいちばん上に（2026-11-26 SHUHEY）
+    '<span class="when">' + esc(mdt(r.start)) + '</span></div><div class="sub">担当 ' + esc(r.member || '未確認') + '・' + esc(r.stage) + '</div><div class="badges">' + b + '</div>' + prepSummary(r) + '</div><div class="actions">' + (window.CaseAsk ? CaseAsk.cardBtn(r) : '') + prepHtml(r);   // 面談の準備をいちばん上に（2026-11-26 SHUHEY）
   const dis = busy ? ' disabled' : '';
   if (window.LG) h += LG.cardLink(r);   // LINE GO! が off のときは今までの「LINEトークを開く」（Sales GO!-007）
   else if (r.talk_url) h += '<div class="act"><a class="go second" style="display:block;text-align:center;text-decoration:none" href="' + esc(r.talk_url) + '" target="_blank" rel="noopener noreferrer">💬 LINEトークを開く（1対1）</a></div>';   // 2026-11-26 SHUHEY
@@ -1780,6 +1797,7 @@ function toast(msg, kind, ms) {
 }
 // 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
 const SG_NEWS = [
+  { id: '2026-12-02-case-ask', date: '12/2', text: '面談カードとLINEのトークに「🤖 この方についてAIに聞く」を足しました。「アーカイブのリマインドは送られる？」「いまどんな状態？」などを、その場で聞けます（予約・LINE・UTAGEの配信予定を読んで答えます。答えるだけで、送ったりはしません）' },
   { id: '2026-12-02-scroll', date: '12/2', text: 'スクロールが元の位置に戻ってしまうのを直しました。LINEのトークから一覧にもどると、さっき見ていた所から続けられます。画面の読み直しでも位置は動きません' },
   { id: '2026-12-02-fast', date: '12/2', text: 'ボタンを押してから結果が出るまでが速くなりました（LINEを送る・自動返信を止める・キャンセル・契約書など。数秒〜20秒ほど）。自動返信の切り替えと数字タブの状態は、押した瞬間に画面が変わります。同じLINEを10分以内に2回送ってしまうのも止めます' },
   { id: '2026-12-02-sim', date: '12/2', text: '数字タブに「目標から逆算」を足しました。目標の成約件数を入れると、直近3か月の成約率から要る面談の数が出ます。成約率を変えて試すこともできます（管理者は担当を選べます）' },
@@ -1991,7 +2009,7 @@ function demoData() {
     ok: true, now: stamp(now), today: ymd(now),
     user: { name: me, role: DEMO_ADMIN ? 'admin' : 'member', member: mine },
     members: DEMO_ADMIN ? ['MIKA', 'RYO', 'NAO', 'KEN'] : ['MIKA', 'RYO', 'NAO', 'KEN'],
-    features: { report_ad: 'on', report_tabi: 'on', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', line_go: 'send' },
+    features: { report_ad: 'on', report_tabi: 'on', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', line_go: 'send', case_ask: 'on' },
     meta: { list_updated_at: at(0, now.getHours(), Math.floor(now.getMinutes() / 10) * 10), tabi_updated_at: '', stale: '' },
     meetings, busy: { KAZUKI: [at(1, 12, 0)], YUSUKE: [], HIROE: [at(1, 13, 0)], SAKI: [], YURIE: [at(1, 12, 0)], SHUHEY: [] }, priority: [['KAZUKI', 'YUSUKE', 'HIROE'], ['SAKI', 'YURIE'], ['SHUHEY']],
     todo: [{ level: 'warn', text: 'ヒアリングシートがまだです（今日 20:00・田中 けんたさん）', applicant_id: 'demo03' },
