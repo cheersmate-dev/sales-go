@@ -281,3 +281,15 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .lg-pend-why { align-self: flex-end; max-width: 86%; font-size: 12px; font-weight: 700; color: #fff; background: rgba(160,20,40,.85); padding: 4px 9px; border-radius: 10px; }
 .lg-next { display: block; width: 100%; margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) { .lg-b.pend.wait time { animation: none; } }
+
+/* Sales GO!-018（2026-12-02）AIの作戦・対応完了 */
+.lg-thw { position: relative; }
+.lg-thw:has(.lg-done) .lg-th { padding-bottom: 52px; }
+.lg-done { display: block; width: 100%; margin: 8px 0 4px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--lg-green); background: var(--card); color: var(--ink); font-weight: 800; font-size: 14px; }
+.lg-done.q { position: absolute; right: 10px; bottom: 10px; width: auto; margin: 0; padding: 6px 10px; font-size: 12.5px; border-radius: 999px; }
+.lg-done:active { transform: scale(.97); }
+.lg-aiplan { background: var(--card); border: 1px dashed rgba(6,199,85,.55); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; display: grid; gap: 3px; }
+.lg-aiplan > b { font-size: 13px; }
+.lg-aiplan .r { display: grid; grid-template-columns: 5em 1fr; gap: 6px; font-size: 13px; }
+.lg-aiplan small { color: var(--sub); }
+.lg-draft .lg-hole { color: var(--ink); font-weight: 700; }
