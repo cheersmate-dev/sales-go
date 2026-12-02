@@ -489,7 +489,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 // 受け口（Apps Script のウェブアプリ）の URL。つなぎ込みのときに入れる（「受け口との約束」の文書）。空の間は見本（?demo=1）以外は「準備中」。
 const API = 'https://script.google.com/macros/s/AKfycbyV3LTGfm4GUQIg3ocngJ7SvXdnqpk4_4VtG5A4_613J6Si5zszXif1HVpjvcdnpfAa/exec';
 const DISCLAIMER = '価格・プラン・サポート範囲は営業Q&A正ナレッジが根拠です。値引き・支払条件の個別のご相談は会社へ引き継いでください';
-const POLL_MS = 4000, POLL_MAX = 45;   // 4秒おき・3分まで（受付役は20秒おき）
+const POLL_FAST = 1500, POLL_FAST_N = 30, POLL_MS = 4000, POLL_MAX = 64;   // 最初の45秒は1.5秒おき・そのあと4秒おき・合わせて約3分まで（受付役の数秒おきの見張りに合わせる・Sales GO!-020 案A）
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -634,7 +634,7 @@ function poll(id, done, n = 0) {
     const j = await api('request', { id });
     const q = j && j.ok ? j.request : null;
     if (q && q.status !== 'new' && q.status !== 'running') done(q); else poll(id, done, n + 1);
-  }, DEMO ? 900 : POLL_MS);
+  }, DEMO ? 900 : n < POLL_FAST_N ? POLL_FAST : POLL_MS);
 }
 const TIMEOUT_TEXT = '3分たっても結果が返ってきません。Mac mini 側が止まっているかもしれません。面談タブの「最近の依頼」で確かめてください。';
 
@@ -750,7 +750,7 @@ function reassignHtml() {
 }
 async function sendReassign(id, what) {
   if (what === 'decline' && !window.confirm('この面談を「お断り」にします。お客様への連絡はご自身でお願いします（システムからは送りません）。よろしいですか？')) return;
-  WATCH['ra_' + id] = { cls: 'wait', text: '受け付けました。1分ほどで結果が出ます…' }; render();
+  WATCH['ra_' + id] = { cls: 'wait', text: '受け付けました。数秒〜1分ほどで結果が出ます…' }; render();
   const j = await api('reassign', { client_id: cid('ra'), applicant_id: id, do: what });
   if (!j.ok) { WATCH['ra_' + id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
   poll(j.id, q => {
@@ -1078,7 +1078,7 @@ function askOp(op, id) {
   $('#opYes').onclick = () => { closeSheet(); sendOp(op, id, arg); };
 }
 async function sendOp(op, id, arg) {
-  WATCH[id] = { cls: 'wait', text: '受け付けました。実行しています…（20〜60秒かかります）' }; render();
+  WATCH[id] = { cls: 'wait', text: '受け付けました。実行しています…（数秒〜1分ほど）' }; render();
   const j = await api('op', { client_id: cid('o'), applicant_id: id, op, arg });
   if (!j.ok) { WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
   WATCH[id].id = j.id;
@@ -1110,7 +1110,7 @@ function askContract(id) {
   };
 }
 async function sendContract(id, d) {
-  WATCH[id] = { cls: 'wait', text: '受け付けました。1分ほどで送ります…' }; render();
+  WATCH[id] = { cls: 'wait', text: '受け付けました。数秒〜1分ほどで送ります…' }; render();
   const j = await api('contract', Object.assign({ client_id: cid('c'), applicant_id: id }, d));
   if (!j.ok) { WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
   poll(j.id, q => { WATCH[id] = q.status === 'timeout' ? { cls: 'ng', text: TIMEOUT_TEXT } : { cls: q.status === 'done' ? 'ok' : 'ng', text: (q.result_title ? q.result_title + '\n' : '') + (q.result_lines || '') }; render(); });
@@ -1125,7 +1125,7 @@ function askLine(id, title) {
   $('#lineYes').onclick = () => { closeSheet(); sendLine(id, title); };
 }
 async function sendLine(id, tpl) {
-  WATCH[id] = { cls: 'wait', text: '受け付けました。1分ほどで送ります…' }; render();
+  WATCH[id] = { cls: 'wait', text: '受け付けました。数秒〜1分ほどで送ります…' }; render();
   const j = await api('line', { client_id: cid('l'), applicant_id: id, tpl });
   if (!j.ok) { WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
   poll(j.id, q => {
@@ -1146,7 +1146,7 @@ function askCancel(id) {   // 手動キャンセル（2026-11-26 SHUHEY）
     '<div class="act"><button class="go undo" type="button" id="cxGo">キャンセルにする</button></div>');
   $('#cxGo').onclick = async () => {
     const note = ($('#cxNote').value || '').trim(); closeSheet();
-    WATCH[id] = { cls: 'wait', text: '受け付けました。1分ほどでキャンセルにします…' }; render();
+    WATCH[id] = { cls: 'wait', text: '受け付けました。数秒〜1分ほどでキャンセルにします…' }; render();
     const j = await api('cancel', { client_id: cid('c'), applicant_id: id, note });
     if (!j.ok) { WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
     poll(j.id, q => {
@@ -1156,9 +1156,11 @@ function askCancel(id) {   // 手動キャンセル（2026-11-26 SHUHEY）
   };
 }
 async function sendMute(id, on) {
-  WATCH[id] = { cls: 'wait', text: '受け付けました。1分ほどで切り替わります…' }; render();
+  const r0 = meetingById(id), was = r0 ? r0.muted : null;
+  if (r0) r0.muted = on ? '1' : '0';   // 押した瞬間に画面を切り替える（失敗したら元に戻す・Sales GO!-020 案A）
+  WATCH[id] = { cls: 'wait', text: '受け付けました。数秒〜1分ほどで切り替わります…' }; render();
   const j = await api('mute', { client_id: cid('m'), applicant_id: id, on });
-  if (!j.ok) { WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
+  if (!j.ok) { if (r0) r0.muted = was; WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
   poll(j.id, q => {
     WATCH[id] = q.status === 'timeout' ? { cls: 'ng', text: TIMEOUT_TEXT } : { cls: q.status === 'done' ? 'ok' : 'ng', text: (q.result_title ? q.result_title + '\n' : '') + (q.result_lines || '') };
     load(true);
@@ -1199,7 +1201,7 @@ function openExt() {
     if (isPast() && !pastOk) { list(); pastOk = true; $('#exYes').textContent = '過去の面談として登録する'; toast('過去の日時です。お客様へは送らず記録だけ登録します。よければもう一度押してください'); return; }
     const d = { name, start: v.replace('T', ' ').slice(0, 16), member: $('#exMember').value, line_name: line, note: $('#exNote').value.trim(), second: $('#exSecond').checked };
     closeSheet();
-    WATCH._ext = { cls: 'wait', text: name + 'さんの登録を受け付けました。実行しています…（20〜60秒かかります）' }; render();
+    WATCH._ext = { cls: 'wait', text: name + 'さんの登録を受け付けました。実行しています…（数秒〜1分ほど）' }; render();
     const j = await api('op', { client_id: cid('o'), applicant_id: '', op: 'ext_add', arg: JSON.stringify(d) });
     if (!j.ok) { WATCH._ext = { cls: 'ng', text: errMsg(j) }; render(); return; }
     poll(j.id, q => {
@@ -1368,7 +1370,7 @@ async function sendReport() {
   closeSheet();
   if (!j.ok) { REP.errs = j.errors || [errMsg(j)]; renderReport(); toast(errMsg(j)); return; }
   if (m.applicant_id) { ls.del('draft_' + m.applicant_id); const r = meetingById(m.applicant_id); if (r) r.report = 'sending'; }
-  REP_SENT = { m, p, will: j.will || [], w: { cls: 'wait', text: '受け付けました。反映しています…（20〜60秒かかります）' } };
+  REP_SENT = { m, p, will: j.will || [], w: { cls: 'wait', text: '受け付けました。反映しています…（数秒〜1分ほど）' } };
   REP = null; render(); window.scrollTo(0, 0);
   poll(j.id, q => {
     if (!REP_SENT) return;
@@ -1494,9 +1496,10 @@ function openStatus(i) {
 async function sendStatus() {
   if (!ST || !ST.res) return;
   const x = ST.x, res = ST.res, note = ($('#stNote') || {}).value || '';
-  closeSheet(); toast('送りました。反映まで1分ほどかかります');
+  const was = x.rep; x.rep = res;   // 押した瞬間に表へ出す（失敗したら元に戻す・Sales GO!-020 案A）
+  closeSheet(); render(); toast('送りました。数秒〜1分ほどで反映します');
   const j = await api('status', { client_id: cid('s'), pid: x.pid, result: res, note });
-  if (!j.ok) { toast(errMsg(j)); return; }
+  if (!j.ok) { x.rep = was; render(); toast(errMsg(j)); return; }
   poll(j.id, q => { toast(q.status === 'timeout' ? TIMEOUT_TEXT : ((q.result_title || '') + (q.result_lines ? '：' + q.result_lines.split('\n')[0] : ''))); x.rep = res; load(true); });
 }
 function mdShort(s) { const d = parse(s); return d ? (d.getMonth() + 1) + '/' + d.getDate() : ''; }
