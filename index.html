@@ -663,6 +663,7 @@ function meetingById(id) { return rowsAll().find(r => r.applicant_id === id); }
 
 function render() {
   if (!D) return;
+  const sy = window.scrollY;   // 読み直して描き直しても、見ている位置はそのまま（Sales GO!-018 SHUHEY「スクロールしたら元に戻ってしまう」）
   const u = D.user || {};
   $('#mePill').hidden = isAdmin(); $('#mePill').textContent = (u.name || '') + (DEMO ? '（見本）' : '') + (isAdmin() ? '・管理者' : '');
   const m = D.meta || {};
@@ -685,6 +686,7 @@ function render() {
   const need = rowsVis().filter(r => r.report === 'needed').length;
   const today = rowsVis().filter(r => String(r.start).slice(0, 10) === D.today && r.past !== '1').length;
   setBadge('report', need); setBadge('today', today);
+  if (window.scrollY !== sy) window.scrollTo(0, sy);
 }
 function setBadge(k, n) { const b = $('[data-badge="' + k + '"]'); b.hidden = !n; b.textContent = n; }
 
@@ -1778,6 +1780,7 @@ function toast(msg, kind, ms) {
 }
 // 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
 const SG_NEWS = [
+  { id: '2026-12-02-scroll', date: '12/2', text: 'スクロールが元の位置に戻ってしまうのを直しました。LINEのトークから一覧にもどると、さっき見ていた所から続けられます。画面の読み直しでも位置は動きません' },
   { id: '2026-12-02-fast', date: '12/2', text: 'ボタンを押してから結果が出るまでが速くなりました（LINEを送る・自動返信を止める・キャンセル・契約書など。数秒〜20秒ほど）。自動返信の切り替えと数字タブの状態は、押した瞬間に画面が変わります。同じLINEを10分以内に2回送ってしまうのも止めます' },
   { id: '2026-12-02-sim', date: '12/2', text: '数字タブに「目標から逆算」を足しました。目標の成約件数を入れると、直近3か月の成約率から要る面談の数が出ます。成約率を変えて試すこともできます（管理者は担当を選べます）' },
   { id: '2026-12-02-ai-reply', date: '12/2', text: 'LINEの「人が見る」連絡にもAIが作戦と返事の案を出します。案の下の「🗣 AIに指示」に声か文で頼むと作り直します。返事が要らない方は「✅ 対応完了」で一覧から外れます。スマホのトークも画面ぜんたいでスクロールできるようにしました' },

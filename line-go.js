@@ -151,13 +151,15 @@
     h += LG.sub === 'stall' ? viewStall() : LG.sub === 'bridge' ? viewBridge() : LG.sub === 'skills' ? viewSkills() : LG.sub === 'rules' ? viewRules() : viewTalk();
     h += '<div class="note lg-upd">LINE GO! の一覧の更新 ' + esc(LG.D.updated_at ? mdt(LG.D.updated_at) : '未取得') + '（Mac mini が1分おきに書き直します）</div>';
     const keep = ['lgDirect', 'lgDraft', 'lgAsk'].filter(k => !(LG.fresh && k !== 'lgDirect')).map(k => { const e = document.getElementById(k); return e ? { k, v: e.value, f: document.activeElement === e } : null; }).filter(Boolean), was = v.dataset.sel;
+    const sy = window.scrollY;
     v.innerHTML = h; v.dataset.sel = LG.sel;
     LG.fresh = false;
     if (was === LG.sel) keep.forEach(o => { const e = document.getElementById(o.k); if (e && !e.readOnly) { e.value = o.v; if (o.f) e.focus(); } });   // 本物のトークを取り直しても、書きかけは消さない（Sales GO!-016）
     const c = document.getElementById('lgChat'); if (c) c.scrollTop = c.scrollHeight;
     if (window.innerWidth < 1000) {   // スマホ：案の欄も中でスクロールさせず、文の長さまで広げる（スクロールは画面ぜんたいの1本だけ）
-      const ta = document.getElementById('lgDraft'); if (ta) { const fit = () => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; }; fit(); ta.addEventListener('input', fit); }
+      const ta = document.getElementById('lgDraft'); if (ta) { const fit = () => { const y = window.scrollY; ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; if (window.scrollY !== y) window.scrollTo(0, y); }; fit(); ta.addEventListener('input', fit); }
     }
+    if (window.scrollY !== sy) window.scrollTo(0, sy);   // 読み直しで描き直しても、見ている位置はそのまま（Sales GO!-018）
   }
 
   function viewTalk() {
@@ -411,10 +413,12 @@
   // ---- 一覧にもどる（ボタン・スマホの「戻る」どちらでも） ----
   function back() {
     if (history.state && history.state.lg) { history.back(); return; }
-    LG.showing = false; view(); window.scrollTo(0, 0);
+    LG.showing = false; view(); listBack();
   }
+  // 一覧の位置を覚えて、トークから戻ったら同じ所へ（Sales GO!-018 SHUHEY「スクロールしたら元に戻ってしまう」）
+  function listBack() { const y = LG.listY || 0; window.scrollTo(0, y); requestAnimationFrame(() => { if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); }); }
   // 面談カードから戻ってきたとき（state.lg）は、トークのまま（Sales GO!-012）
-  window.addEventListener('popstate', () => { if (LG.showing && !(history.state && history.state.lg)) { LG.showing = false; if (TAB === 'line') { view(); window.scrollTo(0, 0); } } });
+  window.addEventListener('popstate', () => { if (LG.showing && !(history.state && history.state.lg)) { LG.showing = false; if (TAB === 'line') { view(); listBack(); } } });
 
   // ---- 右へスワイプで一覧にもどる（スマホ・2026-11-28 SHUHEY） ----
   const SW = { on: false, x: 0, y: 0, dx: 0, el: null, lock: '' };
@@ -427,7 +431,7 @@
   document.addEventListener('touchmove', e => {
     if (!SW.on) return;
     const dx = e.touches[0].clientX - SW.x, dy = e.touches[0].clientY - SW.y;
-    if (!SW.lock) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; SW.lock = (dx > 0 && Math.abs(dx) > Math.abs(dy) * 1.2) ? 'x' : 'y'; }
+    if (!SW.lock) { if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return; SW.lock = (dx >= 14 && Math.abs(dx) > Math.abs(dy) * 2) ? 'x' : 'y'; }   // 斜めの縦スクロールを「戻る」と取り違えない（Sales GO!-018）
     if (SW.lock !== 'x') { SW.on = false; return; }
     SW.dx = Math.max(0, dx);
     SW.el.style.transition = 'none'; SW.el.style.transform = 'translateX(' + SW.dx + 'px)'; SW.el.style.opacity = String(Math.max(.4, 1 - SW.dx / 500));
@@ -509,7 +513,7 @@
   function click(e) {
     const t = e.target;
     const op = t.closest('[data-lg-open]');
-    if (op) { if (!LG.showing && window.innerWidth < 1000) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} } LG.sel = op.dataset.lgOpen; LG.sub = 'talk'; LG.showing = true; if (LG.fil !== 'all' && !(th(LG.sel) && (LG.fil === 'wait' ? WAIT[th(LG.sel).flag] : th(LG.sel).flag === LG.fil))) LG.fil = 'all'; if (TAB !== 'line') showTab('line'); else view(); window.scrollTo(0, 0); return true; }
+    if (op) { if (!LG.showing && TAB === 'line') LG.listY = window.scrollY; if (TAB !== 'line') LG.listY = 0; if (!LG.showing && window.innerWidth < 1000) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} } LG.sel = op.dataset.lgOpen; LG.sub = 'talk'; LG.showing = true; if (LG.fil !== 'all' && !(th(LG.sel) && (LG.fil === 'wait' ? WAIT[th(LG.sel).flag] : th(LG.sel).flag === LG.fil))) LG.fil = 'all'; if (TAB !== 'line') showTab('line'); else view(); window.scrollTo(0, 0); return true; }
     const go = t.closest('[data-lg-go]'); if (go) { LG.sub = 'talk'; LG.fil = 'wait'; LG.showing = false; showTab('line'); return true; }
     const sb = t.closest('[data-lg-sub]'); if (sb) { LG.sub = sb.dataset.lgSub; if (TAB !== 'line') showTab('line'); else view(); return true; }
     const ak = t.closest('[data-lg-ask]'); if (ak) { const v = ((document.getElementById('lgAsk') || {}).value || '').trim(); if (!v) { nudge('#lgAsk', 'AIへの指示を書いてください'); return true; } ask(ak.dataset.lgAsk, v); return true; }
