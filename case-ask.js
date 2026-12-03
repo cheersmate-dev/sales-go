@@ -28,7 +28,7 @@
       '<div class="qchips">' + CHIPS.map((q, i) => '<button type="button" data-ca-chip="' + i + '">' + esc(q) + '</button>').join('') + '</div>' +
       '<div class="chat" id="caChat"></div>' +
       '<div class="ask ca-ask"><textarea id="caQ" maxlength="300" placeholder="例：アーカイブのリマインドって送られる？"></textarea>' +
-      (SR ? '<button type="button" class="ca-mic" data-ca-mic="1" aria-label="声で聞く">🎤</button>' : '') +
+      (SR ? '<button type="button" class="ca-mic' + (window.SGVoice && SGVoice.isOn('caQ') ? ' on' : '') + '" data-ca-mic="1" data-voice="caQ" aria-label="声で聞く（もう一度押すまで聞きます）">🎤</button>' : '') +
       '<button class="go" type="button" data-ca-send="1">聞く</button></div></div>', 'case');
     draw();
     if (!msgs.length) { const t = $('#caQ'); if (t && window.innerWidth >= 1000) t.focus(); }
@@ -76,12 +76,7 @@
     return { status: 'done', answer: '前向きです。\nセミナーのあと「拝聴いたします」と返事があり、面談の予約はまだありません。\n次の一歩：アーカイブが届いた翌日に、面談の候補を2つ送るのがおすすめです。', sources: ['LINEのトーク', '予約の一覧'] };
   }
 
-  function mic(b) {
-    if (!SR) return;
-    const r = new SR(); r.lang = 'ja-JP'; r.interimResults = false;
-    b.classList.add('on'); r.onresult = e => { const t = $('#caQ'); if (t) t.value = (t.value ? t.value + ' ' : '') + e.results[0][0].transcript; };
-    r.onend = () => b.classList.remove('on'); r.onerror = () => b.classList.remove('on'); try { r.start(); } catch (e) { b.classList.remove('on'); }
-  }
+  function mic(b) { if (window.SGVoice) SGVoice.toggle(b, 'caQ'); }   // 押すと聞き始め、もう一度押すまで止めない（Sales GO!-028）
 
   document.addEventListener('click', e => {
     const t = e.target;
@@ -89,12 +84,12 @@
     if (b) { e.stopPropagation(); open({ aid: b.dataset.aid, fid: b.dataset.fid, title: b.dataset.title }); return; }
     if (!$('#caChat')) return;
     const ch = t.closest('[data-ca-chip]'); if (ch) { ask(CHIPS[+ch.dataset.caChip]); return; }
-    if (t.closest('[data-ca-send]')) { const q = $('#caQ'); const v = q ? q.value.trim() : ''; if (!v) { nudge(q, '質問を書いてください'); return; } q.value = ''; ask(v); return; }
+    if (t.closest('[data-ca-send]')) { if (window.SGVoice) SGVoice.stop(); const q = $('#caQ'); const v = q ? q.value.trim() : ''; if (!v) { nudge(q, '質問を書いてください'); return; } q.value = ''; ask(v); return; }
     const rt = t.closest('[data-ca-retry]'); if (rt) { const i = +rt.dataset.caRetry, ms = S.chats[S.key] || []; const q = ms[i - 1] && ms[i - 1].text; if (q) ask(q, i); return; }
     const mc = t.closest('[data-ca-mic]'); if (mc) mic(mc);
   }, true);
   document.addEventListener('keydown', e => {   // Ctrl/⌘＋Enter で聞く
-    if (e.target && e.target.id === 'caQ' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); const v = e.target.value.trim(); if (v) { e.target.value = ''; ask(v); } }
+    if (e.target && e.target.id === 'caQ' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (window.SGVoice) SGVoice.stop(); const v = e.target.value.trim(); if (v) { e.target.value = ''; ask(v); } }
   });
 
   window.CaseAsk = { on, btn, cardBtn, open };

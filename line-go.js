@@ -207,7 +207,7 @@
   const askBox = t => !canSend() || t.sending || sentPend(t.fid) ? '' : LG.asking[t.fid]
     ? '<div class="lg-ask busy" aria-live="polite"><span class="lg-spin" aria-hidden="true"></span> AIが考えています…「' + esc(LG.asking[t.fid]) + '」（30秒〜1分）</div>'
     : '<div class="lg-ask"><label for="lgAsk"><b>🗣 AIに指示</b><span>声か文で。例「48時間見られるアーカイブを送って」「面談の候補を2つ出して」</span></label>' +
-      '<div class="r"><textarea id="lgAsk" rows="2" maxlength="300" placeholder="こう返して、と書く（マイクで話してもOK）"></textarea>' + (SR ? '<button type="button" class="lg-mic" data-lg-mic="1" aria-label="声で指示する">🎤</button>' : '') + '</div>' +
+      '<div class="r"><textarea id="lgAsk" rows="2" maxlength="300" placeholder="こう返して、と書く（マイクで話してもOK）"></textarea>' + (SR ? '<button type="button" class="lg-mic' + (window.SGVoice && SGVoice.isOn('lgAsk') ? ' on' : '') + '" data-lg-mic="1" data-voice="lgAsk" aria-label="声で指示する（もう一度押すまで聞きます）">🎤</button>' : '') + '</div>' +
       '<button type="button" class="go second" data-lg-ask="' + esc(t.fid) + '">✨ AIに作り直してもらう</button></div>';
   const doneBtn = (t, k) => canSend() && WAIT[t.flag] && t.flag !== 'hand' && !t.sending && !sentPend(t.fid)
     ? '<button type="button" class="lg-done' + (k === 'q' ? ' q' : '') + '" data-lg-act="skip" data-done="1" data-fid="' + esc(t.fid) + '" aria-label="' + esc(name(t)) + ' を対応完了にする">✅ 対応完了</button>' : '';
@@ -514,17 +514,8 @@
       const d = document.getElementById('lgDraft'); if (d && q.status === 'done') d.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
   }
-  let rec = null;
-  function mic(btn) {   // 声で指示（ブラウザの音声入力。話した文が欄に入る。送るのは「AIに作り直してもらう」を押したとき）
-    if (!SR) return;
-    if (rec) { rec.stop(); return; }
-    const a = document.getElementById('lgAsk'); if (!a) return;
-    rec = new SR(); rec.lang = 'ja-JP'; rec.interimResults = true; rec.continuous = false;
-    const base = a.value ? a.value + ' ' : '';
-    rec.onresult = ev => { a.value = base + Array.from(ev.results).map(x => x[0].transcript).join(''); };
-    rec.onend = () => { rec = null; btn.classList.remove('on'); };
-    rec.onerror = () => { rec = null; btn.classList.remove('on'); toast('声が聞き取れませんでした。キーボードのマイクでも入れられます'); };
-    btn.classList.add('on'); rec.start();
+  function mic(btn) {   // 声で指示。押すと聞き始め、もう一度押すまで止めない（Sales GO!-028・中身は voice-in.js）。送るのは「AIに作り直してもらう」を押したとき
+    if (window.SGVoice) SGVoice.toggle(btn, 'lgAsk');
   }
 
   function click(e) {
@@ -533,7 +524,7 @@
     if (op) { if (!LG.showing && TAB === 'line') LG.listY = window.scrollY; if (TAB !== 'line') LG.listY = 0; if (!LG.showing && window.innerWidth < 1000) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} } LG.sel = op.dataset.lgOpen; LG.sub = 'talk'; LG.showing = true; if (LG.fil !== 'all' && !(th(LG.sel) && (LG.fil === 'wait' ? WAIT[th(LG.sel).flag] : th(LG.sel).flag === LG.fil))) LG.fil = 'all'; if (TAB !== 'line') showTab('line'); else view(); window.scrollTo(0, 0); return true; }
     const go = t.closest('[data-lg-go]'); if (go) { LG.sub = 'talk'; LG.fil = 'wait'; LG.showing = false; showTab('line'); return true; }
     const sb = t.closest('[data-lg-sub]'); if (sb) { LG.sub = sb.dataset.lgSub; if (TAB !== 'line') showTab('line'); else view(); return true; }
-    const ak = t.closest('[data-lg-ask]'); if (ak) { const v = ((document.getElementById('lgAsk') || {}).value || '').trim(); if (!v) { nudge('#lgAsk', 'AIへの指示を書いてください'); return true; } ask(ak.dataset.lgAsk, v); return true; }
+    const ak = t.closest('[data-lg-ask]'); if (ak) { if (window.SGVoice) SGVoice.stop(); const v = ((document.getElementById('lgAsk') || {}).value || '').trim(); if (!v) { nudge('#lgAsk', 'AIへの指示を書いてください'); return true; } ask(ak.dataset.lgAsk, v); return true; }
     const mc = t.closest('[data-lg-mic]'); if (mc) { mic(mc); return true; }
     const mo = t.closest('[data-lg-more]'); if (mo) { const y = window.scrollY, hb = document.documentElement.scrollHeight; LG.more[mo.dataset.lgMore] = 1; view(); window.scrollTo(0, y + document.documentElement.scrollHeight - hb); return true; }   // 開いても、いま見ている吹き出しの位置はそのまま
     const fl = t.closest('[data-lg-fil]'); if (fl) { LG.fil = fl.dataset.lgFil; view(); return true; }
