@@ -2028,7 +2028,7 @@ function demoData() {
     ok: true, now: stamp(now), today: ymd(now),
     user: { name: me, role: DEMO_ADMIN ? 'admin' : 'member', member: mine },
     members: DEMO_ADMIN ? ['MIKA', 'RYO', 'NAO', 'KEN'] : ['MIKA', 'RYO', 'NAO', 'KEN'],
-    features: { report_ad: 'on', report_tabi: 'on', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', line_go: 'send', case_ask: 'on', ...(params.get('tl') === '1' ? { tabi_line: 'read' } : {}) },   // 旅キャリの LINE（Sales GO!-026）は ?tl=1 のときだけ
+    features: { report_ad: 'on', report_tabi: 'on', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', line_go: 'send', case_ask: 'on', ...(params.get('tl') === '1' ? { tabi_line: 'read' } : params.get('tl') === '2' ? { tabi_line: 'send' } : {}) },   // 旅キャリの LINE（Sales GO!-026）は ?tl=1（見るだけ）／?tl=2（返信ボタン）のときだけ
     meta: { list_updated_at: at(0, now.getHours(), Math.floor(now.getMinutes() / 10) * 10), tabi_updated_at: '', stale: '' },
     meetings, busy: { KAZUKI: [at(1, 12, 0)], YUSUKE: [], HIROE: [at(1, 13, 0)], SAKI: [], YURIE: [at(1, 12, 0)], SHUHEY: [] }, priority: [['KAZUKI', 'YUSUKE', 'HIROE'], ['SAKI', 'YURIE'], ['SHUHEY']],
     todo: [{ level: 'warn', text: 'ヒアリングシートがまだです（今日 20:00・田中 けんたさん）', applicant_id: 'demo03' },
@@ -2085,7 +2085,7 @@ function demoApi(action, body) {
   if (action === 'me' && params.get('consent') === '0' && ls.get('demo_pv', '') !== PV.ver) return Promise.resolve({ ok: false, error: 'need_consent', ver: PV.ver });
   if (action === 'me') return Promise.resolve(JSON.parse(JSON.stringify(DEMO_D)));
   if (/^line_/.test(action) && window.LG) return LG.demoApi(action, body) || Promise.resolve({ ok: false, error: 'action' });
-  if (action === 'tabi_line_inbox' && window.TL) return TL.demoApi(action, body);   // 旅キャリの LINE（Sales GO!-026）
+  if ((action === 'tabi_line_inbox' || action === 'tabi_line_decide') && window.TL) return TL.demoApi(action, body);   // 旅キャリの LINE（Sales GO!-026）
   if (action === 'report') {
     const id = reqId(), r = DEMO_D.meetings.find(x => x.applicant_id === body.applicant_id);
     if (r) r.report = 'sending';
@@ -2100,6 +2100,7 @@ function demoApi(action, body) {
     const q = DEMO_REQ[body.id]; if (!q) return Promise.resolve({ ok: false, error: 'state' });
     if (Date.now() - q.t < 2200) return Promise.resolve({ ok: true, request: { id: body.id, status: 'running' } });
     if (q.kind === 'lg' && window.LG) return Promise.resolve(LG.demoRequest(q, body.id));
+    if (q.kind === 'tl' && window.TL) return Promise.resolve(TL.demoRequest(q, body.id));
     if (q.kind === 'report') {
       const r = DEMO_D.meetings.find(x => x.applicant_id === q.aid);
       if (r) { r.report = 'done'; r.report_summary = q.p.result + (q.p.rank ? '・区分' + q.p.rank : ''); }

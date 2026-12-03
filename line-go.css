@@ -329,3 +329,21 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .tl-steps li { font-size: 11.5px; }
 .tl-facts .lg-fact span { display: block; }
 @media (min-width: 1000px) { .tl-sw { max-width: 360px; } }
+
+/* 旅キャリの LINE 段2（Sales GO!-026）：返事まちのしぼりこみ・返信ボタン・自動の案内の注意・日本時間の確認 */
+.tl-fil { display: flex; gap: 6px; margin: 0 0 10px; }
+.tl-fil button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 14px; font-size: 13.5px; font-weight: 700; min-height: 36px; }
+.tl-fil button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tl-act { margin-top: 10px; display: grid; gap: 8px; }
+.tl-act .lg-draft { margin: 0; }
+.tl-act .result { margin-top: 0; }
+.tl-act .lg-btns .tl-done { grid-column: 1 / -1; }
+.tl-auto { display: grid; gap: 2px; font-weight: 700; line-height: 1.5; }
+.tl-auto small { font-weight: 400; color: var(--sub); font-size: 12px; }
+.tl-jst { display: grid; gap: 6px; line-height: 1.55; }
+.tl-jst p { margin: 0; font-size: 13px; }
+.tl-jst blockquote { margin: 0; padding: 8px 10px; background: var(--card); border-radius: 8px; border-left: 3px solid var(--line); white-space: pre-wrap; font-size: 13px; max-height: 9em; overflow: auto; }
+.lg-chip.tl-ng { background: var(--badbg); color: var(--bad); }
+.lg-b.tl-wait { opacity: .6; }
+.lg-b.tl-ng p { outline: 2px solid var(--bad); }
+.tl-nodraft { margin: 0; }
