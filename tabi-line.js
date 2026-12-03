@@ -8,7 +8,8 @@
   const STAGES = ['友だち', '一次予約', '一次面談', '二次面談', '成約'];
   const KEY = 'sgo_tl_src';
   try { if (sessionStorage.getItem(KEY) === 'tabi') TL.src = 'tabi'; } catch (e) {}
-  const on = () => !!(D && D.features && D.features.tabi_line === 'read');
+  const STAFF = { YUSUKE: 1, HIROE: 1, YURIE: 1, SAKI: 1 };   // 旅キャリの面談担当4人。ほかの担当（KAZUKI など）には切り替えも出さない（管理者は出す）
+  const on = () => !!(D && D.features && D.features.tabi_line === 'read' && (DEMO || isAdmin() || STAFF[String((D.user && D.user.member) || '').toUpperCase()]));
   const active = () => on() && TL.src === 'tabi';
   const th = fid => ((TL.D && TL.D.threads) || []).find(t => t.fid === fid);
   const when = s => { const d = parse(s); return d ? (String(s).slice(0, 10) === (D && D.today) ? hm(s) : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm(s)) : ''; };
