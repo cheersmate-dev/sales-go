@@ -39,12 +39,24 @@
     const msgs = S.chats[S.key] || [];
     c.innerHTML = msgs.length ? msgs.map((m, i) => {
       if (m.who === 'me') return '<div class="bub me">' + esc(m.text) + '</div>';
-      if (m.state === 'wait') return '<div class="bub bot wait"><span class="ca-dots" aria-hidden="true"><i></i><i></i><i></i></span> 調べています…（予約・LINE・UTAGEの予定を読むので20秒〜1分）</div>';
+      if (m.state === 'wait') return '<div class="bub bot wait"><span class="ca-dots" aria-hidden="true"><i></i><i></i><i></i></span> <span class="ca-stage">' + stage(m.t0) + '</span></div>';
       if (m.state === 'ng') return '<div class="bub bot ng">' + esc(m.text) + '<button class="linkbtn" type="button" data-ca-retry="' + i + '" style="display:block">もう一度聞く</button></div>';
       return '<div class="bub bot">' + esc(m.text) + (m.src && m.src.length ? '<span class="src">根拠：' + esc(m.src.join('・')) + '</span>' : '') +
         '<div class="disc">AI の答えです。大事なことは UTAGE のトークやシナリオの画面でも確かめてください。</div></div>';
     }).join('') : '<div class="ca-empty">上のボタンを押すか、下に質問を書いてください 👇</div>';
     const sh = $('#sheet'); if (sh) sh.scrollTop = sh.scrollHeight;
+  }
+
+  // 待っている間の途中表示（いまどの段か＋経過秒）。裏の段を知らせる仕組みはまだ無いので、時間の目安で切り替える
+  function stage(t0) {
+    const sec = Math.max(0, Math.round((Date.now() - (t0 || Date.now())) / 1000));
+    const t = sec < 3 ? '受け取りました' : sec < 10 ? '予約・LINE・UTAGEの予定を集めています…' : sec < 45 ? '答えを書いています…' : 'もう少しです。混んでいるようです…';
+    return esc(t) + (sec >= 3 ? '<span class="ca-sec">' + sec + '秒</span>' : '');
+  }
+  function tick() {
+    const ms = S.chats[S.key] || [], w = ms.find(m => m.state === 'wait'), el = $('#caChat .ca-stage');
+    if (w && el) el.innerHTML = stage(w.t0);
+    if (S.busy) setTimeout(tick, 1000);
   }
 
   function hist() {   // これまでの質問と答え（同じ方・新しい3つ）。続けて聞けるように
@@ -57,7 +69,7 @@
     if (S.busy) { toast('いま答えを待っています。少しだけお待ちください'); return; }
     const ms = S.chats[S.key] || (S.chats[S.key] = []);
     if (typeof retryAt === 'number') ms.splice(retryAt, 1); else ms.push({ who: 'me', text: q });
-    const slot = { who: 'bot', state: 'wait' }; ms.push(slot); S.busy = true; draw();
+    const slot = { who: 'bot', state: 'wait', t0: Date.now() }; ms.push(slot); S.busy = true; draw(); setTimeout(tick, 1000);
     const key = S.key, ref = S.ref;
     const fail = text => { slot.state = 'ng'; slot.text = text; S.busy = false; if (S.key === key) draw(); };
     const j = DEMO ? { ok: true, id: 'demo' } : await api('case_ask', { client_id: cid('ca'), q, fid: ref.fid || '', applicant_id: ref.aid || '', hist: hist() });
@@ -67,7 +79,7 @@
       else fail(r.status === 'timeout' ? '答えが返ってきませんでした（3分）。Mac mini が混んでいるかもしれません。少し待ってもう一度聞いてください。'
         : (r.result_lines || '答えられませんでした。') + '\n聞き方を変えて、もう一度どうぞ');
     };
-    if (DEMO) { setTimeout(() => done(demoAnswer(q)), 1400); return; }
+    if (DEMO) { setTimeout(() => done(demoAnswer(q)), 1400 * (window.CA_DEMO_SLOW || 1)); return; }
     poll(j.id, done);
   }
 
