@@ -102,6 +102,7 @@
 
   // ---- 読み込み（me のあとに1回。失敗しても Sales GO! の画面は止めない） ----
   async function load() {
+    if (window.TL && TL.on()) TL.load();   // 旅キャリの LINE（Sales GO!-026）。失敗しても広告側は止めない
     if (!on()) { LG.D = null; syncTab(); return; }
     if (LG.loading) return; LG.loading = true;
     const j = await api('line_inbox', isAdmin() && FM ? { who: FM } : {});
@@ -156,8 +157,10 @@
   function view() {
     document.body.classList.toggle('lg-wide', TAB === 'line');
     const v = document.getElementById('v-line'); if (!v) return;
+    const sw = window.TL && TL.on() ? TL.switcher() : '';   // 「広告｜旅キャリ」の切り替え（Sales GO!-026。受け口の tabi_line が off なら出さない＝今までどおり）
+    if (sw && TL.active()) { v.innerHTML = sw + TL.view(); const c = document.getElementById('tlChat'); if (c) c.scrollTop = c.scrollHeight; return; }
     if (!on()) { v.innerHTML = '<div class="empty">LINE GO! は準備中です。</div>'; return; }
-    if (!LG.D) { v.innerHTML = LG.err ? '<div class="empty">' + esc(LG.err) + '</div>' : '<div class="gm-sk" aria-busy="true" aria-label="読み込み中"><i></i><i></i><i></i><i></i><i></i><i></i></div>'; return; }   // 読み込み中は骨組み（スケルトン）
+    if (!LG.D) { v.innerHTML = sw + (LG.err ? '<div class="empty">' + esc(LG.err) + '</div>' : '<div class="gm-sk" aria-busy="true" aria-label="読み込み中"><i></i><i></i><i></i><i></i><i></i><i></i></div>'); return; }   // 読み込み中は骨組み（スケルトン）
     const nb = plainBr().length, ns = stalls().length;
     let h = '<div class="lg-subs">' + SUBS.map(([k, n]) => '<button type="button" data-lg-sub="' + k + '" class="' + (LG.sub === k ? 'on' : '') + '">' + n +
       (k === 'talk' && waiting().length ? '<span class="n">' + waiting().length + '</span>' : '') + (k === 'bridge' && nb ? '<span class="n">' + nb + '</span>' : '') + (k === 'stall' && ns ? '<span class="n st">' + ns + '</span>' : '') + '</button>').join('') + '</div>';
@@ -166,7 +169,7 @@
     h += '<div class="note lg-upd">LINE GO! の一覧の更新 ' + esc(LG.D.updated_at ? mdt(LG.D.updated_at) : '未取得') + '（Mac mini が1分おきに書き直します）</div>';
     const keep = ['lgDirect', 'lgDraft', 'lgAsk'].filter(k => !(LG.fresh && k !== 'lgDirect')).map(k => { const e = document.getElementById(k); return e ? { k, v: e.value, f: document.activeElement === e } : null; }).filter(Boolean), was = v.dataset.sel;
     const sy = window.scrollY;
-    v.innerHTML = h; v.dataset.sel = LG.sel;
+    v.innerHTML = sw + h; v.dataset.sel = LG.sel;
     LG.fresh = false;
     if (was === LG.sel) keep.forEach(o => { const e = document.getElementById(o.k); if (e && !e.readOnly) { e.value = o.v; if (o.f) e.focus(); } });   // 本物のトークを取り直しても、書きかけは消さない（Sales GO!-016）
     const c = document.getElementById('lgChat'); if (c) c.scrollTop = c.scrollHeight;
@@ -519,6 +522,7 @@
   }
 
   function click(e) {
+    if (window.TL && TL.click(e)) return true;   // 「広告｜旅キャリ」の切り替えと旅キャリの一覧（Sales GO!-026）
     const t = e.target;
     const op = t.closest('[data-lg-open]');
     if (op) { if (!LG.showing && TAB === 'line') LG.listY = window.scrollY; if (TAB !== 'line') LG.listY = 0; if (!LG.showing && window.innerWidth < 1000) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} } LG.sel = op.dataset.lgOpen; LG.sub = 'talk'; LG.showing = true; if (LG.fil !== 'all' && !(th(LG.sel) && (LG.fil === 'wait' ? WAIT[th(LG.sel).flag] : th(LG.sel).flag === LG.fil))) LG.fil = 'all'; if (TAB !== 'line') showTab('line'); else view(); window.scrollTo(0, 0); return true; }

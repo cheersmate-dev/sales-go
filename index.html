@@ -501,6 +501,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 <script src="go-motion.js"></script>
 <script src="voice-in.js"></script>
 <script src="line-go.js"></script>
+<script src="tabi-line.js"></script>
 <script src="case-ask.js"></script>
 <script>
 'use strict';
@@ -2026,7 +2027,7 @@ function demoData() {
     ok: true, now: stamp(now), today: ymd(now),
     user: { name: me, role: DEMO_ADMIN ? 'admin' : 'member', member: mine },
     members: DEMO_ADMIN ? ['MIKA', 'RYO', 'NAO', 'KEN'] : ['MIKA', 'RYO', 'NAO', 'KEN'],
-    features: { report_ad: 'on', report_tabi: 'on', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', line_go: 'send', case_ask: 'on' },
+    features: { report_ad: 'on', report_tabi: 'on', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', line_go: 'send', case_ask: 'on', ...(params.get('tl') === '1' ? { tabi_line: 'read' } : {}) },   // 旅キャリの LINE（Sales GO!-026）は ?tl=1 のときだけ
     meta: { list_updated_at: at(0, now.getHours(), Math.floor(now.getMinutes() / 10) * 10), tabi_updated_at: '', stale: '' },
     meetings, busy: { KAZUKI: [at(1, 12, 0)], YUSUKE: [], HIROE: [at(1, 13, 0)], SAKI: [], YURIE: [at(1, 12, 0)], SHUHEY: [] }, priority: [['KAZUKI', 'YUSUKE', 'HIROE'], ['SAKI', 'YURIE'], ['SHUHEY']],
     todo: [{ level: 'warn', text: 'ヒアリングシートがまだです（今日 20:00・田中 けんたさん）', applicant_id: 'demo03' },
@@ -2083,6 +2084,7 @@ function demoApi(action, body) {
   if (action === 'me' && params.get('consent') === '0' && ls.get('demo_pv', '') !== PV.ver) return Promise.resolve({ ok: false, error: 'need_consent', ver: PV.ver });
   if (action === 'me') return Promise.resolve(JSON.parse(JSON.stringify(DEMO_D)));
   if (/^line_/.test(action) && window.LG) return LG.demoApi(action, body) || Promise.resolve({ ok: false, error: 'action' });
+  if (action === 'tabi_line_inbox' && window.TL) return TL.demoApi(action, body);   // 旅キャリの LINE（Sales GO!-026）
   if (action === 'report') {
     const id = reqId(), r = DEMO_D.meetings.find(x => x.applicant_id === body.applicant_id);
     if (r) r.report = 'sending';

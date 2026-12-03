@@ -319,3 +319,13 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .lg-refused { background: #fde8e8; color: #b42318; font-weight: 700; margin-bottom: 8px; }
 .lg-latebox { margin-bottom: 8px; }
 @media (prefers-color-scheme: dark) { .lg-refused { background: rgba(240,68,56,.18); color: #ffb4ab; } }
+
+/* ---- 「広告｜旅キャリ」の切り替え（Sales GO!-026・受け口の tabi_line が read のときだけ出る） ---- */
+.tl-sw { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 10px; }
+.tl-sw button { border: 0; background: none; border-radius: 9px; min-height: 40px; padding: 8px 4px; font-size: 14px; font-weight: 900; color: var(--sub); }
+.tl-sw button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(3,17,71,.14); }
+.tl-sw .n { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--lg-green); color: #052812; font: 700 11px/18px var(--font-num); }
+.tl-steps { grid-template-columns: repeat(5, 1fr); }
+.tl-steps li { font-size: 11.5px; }
+.tl-facts .lg-fact span { display: block; }
+@media (min-width: 1000px) { .tl-sw { max-width: 360px; } }
