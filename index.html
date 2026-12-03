@@ -1270,6 +1270,26 @@ function saveDraft() { if (!DEMO && REP && REP.m.applicant_id) ls.set('draft_' +
 function spec() { if (!REP) return null; return REP.m.project === '旅キャリ' ? TABI[REP.f.result] : AD[REP.f.result]; }
 function opt(k, v, label, small, on) { return '<button type="button" class="opt" data-k="' + k + '" data-v="' + esc(v) + '" aria-pressed="' + !!on + '">' + esc(label || v) + (small ? '<small>' + esc(small) + '</small>' : '') + '</button>'; }
 
+// わたしの報告（Sales GO!-030・2026-12-03）：過去の報告と振り返りを見返す。うまくいった日も、うまくいかなかった日も、次の1回の材料に
+async function openMyReports() {
+  openSheet('<div class="sh-top"><h3>📒 わたしの報告</h3><button class="x" type="button" data-close>閉じる</button></div><div class="note">読み込んでいます…</div>');
+  const j = await api('my_reports', isAdmin() && FM ? { who: FM } : {});
+  if (!$('#sheet').classList.contains('on')) return;
+  if (!j.ok) { openSheet('<div class="sh-top"><h3>📒 わたしの報告</h3><button class="x" type="button" data-close>閉じる</button></div><div class="box y">' + (j.error === 'action' ? 'この機能は準備中です。まもなく見られるようになります。' : esc(errMsg(j))) + '</div>'); return; }
+  const rs = j.reports || [], won = rs.filter(x => /成約/.test(x.result) && !/失注/.test(x.result)).length, refl = rs.filter(x => x.reflection).length;
+  let h = '<div class="sh-top"><h3>📒 わたしの報告</h3><button class="x" type="button" data-close>閉じる</button></div>';
+  if (!rs.length) h += '<div class="empty">この' + (j.days || 90) + '日の報告はまだありません。<br>報告を送ると、ここで振り返りまで見返せます。</div>';
+  else {
+    h += '<div class="box info" style="margin-bottom:10px">この' + (j.days || 90) + '日で <b>' + rs.length + '件</b> 報告しました' + (refl ? '・振り返り <b>' + refl + '件</b>' : '') + (won ? '・成約 <b>' + won + '件</b> 🎉' : '') +
+      '。うまくいかなかった面談の振り返りも、次の1回の大事な材料です。</div>';
+    const line = (k, v) => v ? '<div><span>' + esc(k) + '</span><span>' + esc(v).replace(/\n/g, '<br>') + '</span></div>' : '';
+    h += rs.map(x => '<details class="more myrep"><summary>' + esc(mdt(x.at)) + '・' + esc(x.name || '') + '<small style="display:block;color:var(--sub)">' + esc(x.project) + '・' + esc(x.result) + (x.rank ? '・区分' + esc(x.rank) : '') + (x.by ? '・' + esc(x.by) : '') + '</small></summary>' +
+      '<div class="conf">' + line('結果', x.result) + line('リード区分', x.rank) + line('理由', x.lost_reason) + line('次回の商談', x.next_date ? mdt(x.next_date) + '〜' : '') +
+      line('次回アクション', x.next_action) + line('振り返り', x.reflection || '（書いていません）') + '</div></details>').join('');
+  }
+  h += '<div class="note">自分が送った報告だけが出ます' + (isAdmin() ? '（管理者は全員分。上の担当の切り替えで絞れます）' : '') + '。同じ面談を出し直したときは最後のものだけ。Discord の営業振り返りと Notion にも同じ中身が残っています。</div>';
+  openSheet(h);
+}
 function renderReport() {
   const v = $('#v-report');
   if (REP_SENT) { v.innerHTML = sentHtml(); return; }
@@ -1289,6 +1309,7 @@ function chooserHtml() {
   h += '<button class="go second" type="button" data-go-report="__new__" style="margin-top:12px">一覧にない旅キャリの面談を報告する</button>' +
     '<div class="note">一覧に出ていない旅キャリの面談だけ。広告の面談が一覧にないときは、面談タブの「＋ UTAGEに無い予約を登録」から。</div>';
   if (done.length) h += '<details class="more"><summary>報告済みの面談（直すとき） ' + done.length + '件</summary>' + done.map(r => pickRow(r)).join('') + '</details>';
+  h += '<button class="go second" type="button" data-myrep style="margin-top:12px">📒 わたしの報告を見返す（90日・振り返りも全部）</button>';
   h += '<div class="box info" style="margin-top:14px">報告は、会社の管理表（業務委託契約書の「甲所定の管理表」）として残ります。成約と金額は、契約書と入金で確定します。</div>';
   return h;
 }
@@ -1826,6 +1847,7 @@ function toast(msg, kind, ms) {
 }
 // 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
 const SG_NEWS = [
+  { id: '2026-12-03-myrep-cases', date: '12/3', text: '報告タブに「📒 わたしの報告を見返す」ができました（90日分・振り返りも全部）。作戦会議の「成約例 S0xx」は、作戦会議のいちばん下「出てきた成約例」で中身が読めるようになりました（これから作る作戦会議から）' },
   { id: '2026-12-03-case-ask-fast', date: '12/3', text: '「🤖 この方についてAIに聞く」が速くなりました（約1分→約20秒）。待っている間は「集めています → 書いています」と何秒たったかが出ます' },
   { id: '2026-12-03-tabi-stage3', date: '12/3', text: '旅キャリの面談で3つできるようになりました。一次面談の「日程を取り直してもらう」（前の予約を外します）、二次面談の「キャンセル」「日程変更」（二次面談のカレンダーと共有顧客リストも直します）。同じ面談の報告は1回だけになりました（出し直しは管理者が理由をつけて行います）' },
   { id: '2026-12-03-tabi-reply', date: '12/3', text: '旅キャリのトークから返信できるようになりました。AIの案を「このまま送る」「直して送る」か、自分のことばで「直接返信」。日時に「日本時間」が無いときは送る前に確かめます。送れなかったときは赤い字で理由が出ます' },
@@ -1927,6 +1949,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (t.closest('[data-rules]')) { goRules(); return; }
+  if (t.closest('[data-myrep]')) { openMyReports(); return; }
   const gr = t.closest('[data-go-report]'); if (gr) { startReport(gr.dataset.goReport); return; }
   const gm = t.closest('[data-go-meet]'); if (gm) {
     goMeet(gm.dataset.goMeet, gm.dataset.from);   // 一覧で探さず、その人のカードだけを開く（Sales GO!-012）
@@ -2106,6 +2129,10 @@ function demoApi(action, body) {
   if (action === 'me') return Promise.resolve(JSON.parse(JSON.stringify(DEMO_D)));
   if (/^line_/.test(action) && window.LG) return LG.demoApi(action, body) || Promise.resolve({ ok: false, error: 'action' });
   if ((action === 'tabi_line_inbox' || action === 'tabi_line_decide') && window.TL) return TL.demoApi(action, body);   // 旅キャリの LINE（Sales GO!-026）
+  if (action === 'my_reports') return Promise.resolve({ ok: true, days: 90, reports: [   // 見本（Sales GO!-030）
+    { at: stamp(new Date(Date.now() - 2 * 864e5)), name: '小林 さやか', project: '広告', result: '検討中', rank: 'B', next_action: '金曜にLINEで1年後のイメージを送る', reflection: '英語ゼロの不安が強かった。次は最初に学び方の話から入る' },
+    { at: stamp(new Date(Date.now() - 3 * 864e5)), name: '@mihon_nana_cafe', project: '旅キャリ', result: '成約', rank: 'A', reflection: '海外で働く夢の話で一気に前向きに。聞く時間を長めにとったのがよかった' },
+    { at: stamp(new Date(Date.now() - 9 * 864e5)), name: '見本 たろう', project: '広告', result: '失注', rank: 'C', lost_reason: 'お金', reflection: '' }] });
   if (action === 'report') {
     const id = reqId(), r = DEMO_D.meetings.find(x => x.applicant_id === body.applicant_id);
     if (r) r.report = 'sending';
