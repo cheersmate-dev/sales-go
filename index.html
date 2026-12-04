@@ -1300,7 +1300,7 @@ async function openMyReports() {
       '<div class="conf">' + line('結果', x.result) + line('リード区分', x.rank) + line('理由', x.lost_reason) + line('次回の商談', x.next_date ? mdt(x.next_date) + '〜' : '') +
       line('次回アクション', x.next_action) + line('振り返り', x.reflection || '（書いていません）') + '</div></details>').join('');
   }
-  h += '<div class="note">自分が送った報告だけが出ます' + (isAdmin() ? '（管理者は全員分。上の担当の切り替えで絞れます）' : '') + '。同じ面談を出し直したときは最後のものだけ。Discord の営業振り返りと Notion にも同じ中身が残っています。</div>';
+  h += '<div class="note">自分が送った報告だけが出ます' + (isAdmin() ? '（管理者は全員分。上の担当の切り替えで絞れます）' : '') + '。同じ面談を出し直したときは最後のものだけ。Notion のセールス振り返りにも同じ中身が残っています（旅キャリは Discord の営業振り返り、広告は Chatwork の広告マーケチームにも）。</div>';
   openSheet(h);
 }
 function renderReport() {
@@ -1436,9 +1436,9 @@ function confirmReport() {
     line('リード区分', p.rank ? p.rank + (p.rank !== p.rank_auto ? '（手で直した・自動は ' + p.rank_auto + '）' : '') + '：' + DEFS[p.rank] : '') +
     line('気持ち・決済', p.want ? p.want + '・' + p.pay : '') + line('理由', p.lost_reason ? p.lost_reason + (p.lost_reason_note ? '：' + p.lost_reason_note : '') : '') +
     line('次回アクション', p.next_action) + line('振り返り', p.reflection) + '</div>' +
-    '<div class="note" style="margin:0 0 10px">送ると、顧客リスト・Discord・カレンダー・Notion など、決まった先へ自動で反映します。</div>' +
+    '<div class="note" style="margin:0 0 10px">送ると、' + (m.project === '旅キャリ' ? '顧客リスト・Discord・カレンダー・Notion' : 'Notion・Chatwork（広告マーケチーム）・面談スケジュール') + ' など、決まった先へ自動で反映します。</div>' +
     (REP.redo ? '<label class="l" for="repRedo">出し直す理由（必須・管理者）</label><textarea id="repRedo" rows="2" maxlength="200" placeholder="例：結果を取り違えたため"></textarea>' +
-      '<div class="note" style="margin:4px 0 10px">もう報告してある面談です。送ると、決まった先へもう一度反映します（Discord のカードも、もう一度出ます）。</div>' : '') +
+      '<div class="note" style="margin:4px 0 10px">もう報告してある面談です。送ると、決まった先へもう一度反映します（' + (m.project === '旅キャリ' ? 'Discord のカードも、もう一度出ます' : 'Chatwork の広告マーケチームには【訂正】として届きます') + '）。</div>' : '') +
     '<div class="row2"><button class="go second" type="button" data-close>直す</button><button class="go" type="button" id="repSend">送信する</button></div>');
   $('#repSend').onclick = sendReport;
 }
@@ -1860,6 +1860,7 @@ function toast(msg, kind, ms) {
 }
 // 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
 const SG_NEWS = [
+  { id: '2026-12-05-review-dest', date: '12/5', text: '面談の振り返りの送り先が分かれました。旅キャリ → Discord の営業振り返り、広告 → Chatwork の広告マーケチーム（どちらも Notion のセールス振り返りにも残ります）。報告の画面に出る送り先の表示も合わせました。' },
   { id: '2026-12-04-mute-tabi', date: '12/4', text: '旅キャリの一次面談でも「このお客様への自動の連絡を止める」が押せるようになりました。押すと、そのお客様への旅キャリのリマインドが止まります（お客様へは何も送りません）。「リマインドを再開する」で戻せます。' },
   { id: '2026-12-04-mute-all', date: '12/4', text: '「このお客様への自動の連絡を止める」を、外部で登録した予約・時刻を過ぎた予約でも押せるようにしました。押したあと、ボタンがすぐ切り替わるようにも直しました。' },
   { id: '2026-12-03-myrep-cases', date: '12/3', text: '報告タブに「📒 わたしの報告を見返す」ができました（90日分・振り返りも全部）。作戦会議の「成約例 S0xx」は、作戦会議のいちばん下「出てきた成約例」で中身が読めるようになりました（これから作る作戦会議から）' },
@@ -2136,7 +2137,7 @@ function demoWill(m, p) {
     out.push(p.result === 'リスケ' ? '面談スケジュール：' + mdt(p.next_date + ' ' + p.next_time) + ' に日程変更（リマインドを組み直します）' : '面談スケジュール：' + mdt(p.next_date + ' ' + p.next_time) + ' に2回目の商談を登録（お客様へは Zoom の案内だけ届きます）');
   }
   out.push('Notion セールス振り返り：この報告を1件（結果・区分・理由・次回アクション・振り返り）');
-  out.push('Discord 営業振り返り：結果・区分・振り返りを共有');
+  out.push(tabi ? 'Discord 営業振り返り：結果・区分・振り返りを共有' : 'Chatwork 広告マーケチーム：結果・区分・振り返りを共有（振り返りを書いたとき）');
   return out;
 }
 function demoApi(action, body) {
