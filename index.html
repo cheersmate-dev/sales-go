@@ -987,12 +987,14 @@ function card(r) {
     h += '<div class="act"><button class="go undo" type="button" data-cancel="1"' + dis + '>この面談をキャンセルにする</button><div class="note">' +
       (two ? (t2w ? '一次面談の予約のメモに【二次面談キャンセル】を書き、二次面談のカレンダー予定を消し、共有顧客リストを二次面談なし（希望×・日時は空）にして、旅キャリのチャンネルに知らせます。' : '旅キャリのチャンネルにキャンセルを知らせます。共有顧客リストとカレンダーは変わりません。') : 'UTAGE（旅キャリ側）の予約を「キャンセル（連絡あり）」にして、旅キャリのチャンネルに知らせます。') +
       'お客様には何も送りません。</div></div>';
+    h += muteBlock(r, dis);
   } else if (r.project === '旅キャリ' && tabiLocked(r)) {
     h += '<div class="box y">旅キャリの予約です。日程変更やお客様とのやりとりは、UTAGE（旅キャリ側）の LINE チャットで行ってください。この画面からの操作は準備中です。</div>';
   } else if (r.reminder === 'external') {
     h += '<div class="act"><h3>面談の日時が変わったとき</h3><input type="datetime-local" step="900" data-dt="' + esc(id) + '" value="' + esc(DT[id] || '') + '">' +
       '<button class="go" type="button" data-op="ext_move"' + dis + '>登録の日時を変える</button></div>' +
       '<div class="act"><button class="go undo" type="button" data-op="ext_cancel"' + dis + '>登録を取り消す</button></div>';
+    h += muteBlock(r, dis);
   } else if (r.can_operate !== '1') {
     h += '<div class="note">この予約はこの画面の対象外です（LINE 未連携）。UTAGE の画面で対応してください。</div>';
   } else if (r.past !== '1') {
@@ -1008,8 +1010,7 @@ function card(r) {
     h += '<div class="act"><a class="go" style="display:block;text-align:center;text-decoration:none" href="https://app.hellosign.com/account/logIn" target="_blank" rel="noopener noreferrer">契約書を送る（Dropbox Sign を開く）</a><div class="note">ログイン情報は Discord の「契約書送付のDropboxサイン」にあります。件名は「【氏名 様】◯◯プラン契約書（NNN万円）」、CC は info@cheersmate11.com。</div></div>';
     if ((D.features || {}).line === 'on' && (D.tpls || []).length) h += '<div class="act"><h3>LINEで送る</h3><div class="paygrid">' + (D.tpls).map(t => '<button type="button" class="paybtn" data-tpl="' + esc(t.title) + '"' + dis + '>' + esc(t.title) + '</button>').join('') + '</div><div class="note">押すと、送る中身を確かめる画面が出ます。</div></div>';
     if (r.project !== '旅キャリ' && r.reminder !== 'external') h += '<div class="act"><button class="go undo" type="button" data-cancel="1"' + dis + '>この面談をキャンセルにする</button><div class="note">お客様からキャンセルの連絡があったときに。UTAGEの予約をキャンセルにして、カレンダーと顧客マスターも直します。お客様には何も送りません。</div></div>';   // 2026-11-26 SHUHEY
-    h += '<div class="act"><button class="go second" type="button" data-mute="' + (r.muted === '1' ? '0' : '1') + '"' + dis + '>' + (r.muted === '1' ? '自動返信を再開する' : 'このお客様の自動返信を止める') + '</button>' +
-      '<div class="note">' + (r.muted === '1' ? 'いまはLINEの自動返信を止めています。届いた連絡は Chatwork で担当に知らせます。' : '自分でやり取りしたいお客様は、押すとLINEの自動返信（日程変更の案内など）が止まります。') + '</div></div>';
+    h += muteBlock(r, dis);
     const ms = isAdmin() ? (D.members || []) : (D.members || []);
     h += '<div class="act"><h3>担当を変えるとき</h3><label class="l">新しい担当</label><select data-mb="' + esc(id) + '"><option value="">選んでください</option>' +
       ms.map(x => '<option' + (MB[id] === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>' +
@@ -1023,6 +1024,7 @@ function card(r) {
       '<div class="note">お客様と新しい日時を決めたら、入れて押します。新しい日時でリマインドを組み直し、一覧も新しい日時になります（この回の報告は求めません）。面談の時刻から6時間たつと、この画面からは変えられなくなります。</div></div>';
     if (r.reminder !== 'on' && r.manual_new_start) h += '<div class="act"><button class="go second" type="button" data-op="resume"' + dis + '>リマインドを再開する</button></div>';
     if (r.manual_new_start) h += '<div class="act"><button class="go undo" type="button" data-op="revert"' + dis + '>手動の日程変更を取り消す</button></div>';
+    h += muteBlock(r, dis);
   }
   if (canReschedWait(r)) h += '<div class="act"><button class="go second" type="button" data-op="resched_wait"' + dis + '>日程変更待ちにする（報告しない）</button>' +
     '<div class="note">お客様と日程を決め直しているときに。報告を求めず「📅 日程変更待ち」と出します（期限は3日）。お客様には何も送りません。</div></div>';
@@ -1199,6 +1201,15 @@ function askCancel(id) {   // 手動キャンセル（2026-11-26 SHUHEY）
     });
   };
 }
+// 「このお客様への自動の連絡を止める」：チアーズは LINE の自動返信、旅キャリはリマインドを止める（2026-12-04 Sales GO!-031 SHUHEY「旅キャリなど全部で」）
+function muteBlock(r, dis) {
+  const tabi = r.project === '旅キャリ', on = r.muted === '1';
+  const label = on ? (tabi ? 'リマインドを再開する' : '自動返信を再開する') : 'このお客様への自動の連絡を止める';
+  const note = tabi
+    ? (on ? 'いまはこのお客様への旅キャリのリマインドを止めています。再開すると、これから先の案内がまた届きます。' : '押すと、このお客様への旅キャリのリマインド（前日・当日などの案内）が止まります。お客様へは何も送りません。')
+    : (on ? 'いまはLINEの自動返信を止めています。届いた連絡は Chatwork で担当に知らせます。' : '自分でやり取りしたいお客様は、押すとLINEの自動返信（日程変更の案内など）が止まります。お客様へは何も送りません。');
+  return '<div class="act"><button class="go second" type="button" data-mute="' + (on ? '0' : '1') + '"' + dis + '>' + label + '</button><div class="note">' + note + '</div></div>';
+}
 async function sendMute(id, on) {
   const r0 = meetingById(id), was = r0 ? r0.muted : null;
   if (r0) r0.muted = on ? '1' : '0';   // 押した瞬間に画面を切り替える（失敗したら元に戻す・Sales GO!-020 案A）
@@ -1207,7 +1218,9 @@ async function sendMute(id, on) {
   if (!j.ok) { if (r0) r0.muted = was; WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
   poll(j.id, q => {
     WATCH[id] = q.status === 'timeout' ? { cls: 'ng', text: TIMEOUT_TEXT } : { cls: q.status === 'done' ? 'ok' : 'ng', text: (q.result_title ? q.result_title + '\n' : '') + (q.result_lines || '') };
-    load(true);
+    if (q.status === 'done') MUTE_HOLD[id] = { v: on ? '1' : '0', until: Date.now() + 120000 };   // 読み直しが古い答えでも、2分はボタンを押した後の形のままにする
+    else { const r1 = meetingById(id); if (r1) r1.muted = was; }
+    render(); load(true);
   });
 }
 function openExt() {
@@ -1847,6 +1860,7 @@ function toast(msg, kind, ms) {
 }
 // 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
 const SG_NEWS = [
+  { id: '2026-12-04-mute-all', date: '12/4', text: '「このお客様への自動の連絡を止める」を、旅キャリ・外部で登録した予約・時刻を過ぎた予約でも押せるようにしました（旅キャリはリマインドを止めます）。押したあと、ボタンがすぐ切り替わるようにも直しました。' },
   { id: '2026-12-03-myrep-cases', date: '12/3', text: '報告タブに「📒 わたしの報告を見返す」ができました（90日分・振り返りも全部）。作戦会議の「成約例 S0xx」は、作戦会議のいちばん下「出てきた成約例」で中身が読めるようになりました（これから作る作戦会議から）' },
   { id: '2026-12-03-case-ask-fast', date: '12/3', text: '「🤖 この方についてAIに聞く」が速くなりました（約1分→約20秒）。待っている間は「集めています → 書いています」と何秒たったかが出ます' },
   { id: '2026-12-03-tabi-stage3', date: '12/3', text: '旅キャリの面談で3つできるようになりました。一次面談の「日程を取り直してもらう」（前の予約を外します）、二次面談の「キャンセル」「日程変更」（二次面談のカレンダーと共有顧客リストも直します）。同じ面談の報告は1回だけになりました（出し直しは管理者が理由をつけて行います）' },
@@ -1880,13 +1894,15 @@ function showTab(t) {
   if (!DEMO) ls.set('tab', t);
   render(); window.scrollTo(0, 0);
 }
-let loading = false;
+let loading = false, loadAgain = false;
+const MUTE_HOLD = {};   // 自動の連絡を止めた／再開した直後の形（2026-12-04 押してもボタンが変わらなかった件）
 async function load(quiet, fresh) {
-  if (loading) return; loading = true;
+  if (loading) { loadAgain = true; return; } loading = true;   // 読み直し中に頼まれたら、終わったあともう1回読む（前は黙って飛ばしていた）
   if (fresh) FRESH_UNTIL = Date.now() + 15000;
   if (!quiet) $('#meta').textContent = '読み込み中…';
   const j = await api('me', isAdmin() && FM ? { who: FM } : {});
   loading = false;
+  if (loadAgain) { loadAgain = false; setTimeout(() => load(true), 0); }
   if (!j.ok) {
     if (j.error === 'key') { ls.del('key'); gate('このURLでは開けません', ERR.key, true); return; }
     if (!D) { $('#v-today').innerHTML = '<div class="empty">読み込めませんでした。' + esc(errMsg(j)) + '</div>'; $('#meta').textContent = '読み込めませんでした'; }
@@ -1901,6 +1917,12 @@ async function load(quiet, fresh) {
     if (!m.hearing) return;
     m.hearing_kind = 'submitted'; m.hearing_until = ''; m.hearing_auto_last = ''; m.hearing_auto_next = '';
     if (m.stage) m.stage = String(m.stage).replace('ヒアリング未', 'ヒアリング済');
+  });
+  (j.meetings || []).forEach(m => {   // 止めた／再開した直後は、読み直しが古い答えでも押した後の形を出す（2分まで・答えが追いついたら消す）
+    const h = MUTE_HOLD[m.applicant_id];
+    if (!h) return;
+    if (Date.now() > h.until || (m.muted === '1' ? '1' : '0') === h.v) { delete MUTE_HOLD[m.applicant_id]; return; }
+    m.muted = h.v;
   });
   const first = !D; D = j; render();
   if (first) showNews();
