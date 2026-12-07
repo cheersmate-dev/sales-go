@@ -76,9 +76,6 @@
     return true;
   }
 
-  function chips(k, opts) {
-    return '<div class="chips">' + opts.map(o => '<button type="button" class="' + (S.f[k] === o[0] ? 'on' : '') + '" data-pm-f="' + k + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>').join('') + '</div>';
-  }
   const card = m => '<button type="button" class="pm-card" data-pm-id="' + esc(m.id) + '">' +
     '<span class="pm-l"><b>' + esc(m.name) + '</b><small>' + ymd(m.date) + '・' + esc(m.member) + '・' + esc(m.cat) + (m.plan ? '・' + esc(m.plan) : '') + '</small></span>' +
     '<span class="pm-r"><span class="pm-res ' + resCls(m.result) + '">' + esc(m.result) + '</span><span class="pm-ic">' +
@@ -92,11 +89,14 @@
     if (S.err) { el.innerHTML = h + '<div class="box y">' + esc(S.err) + '</div>'; return; }
     const all = S.list || [];
     const members = [...new Set(all.map(m => m.member))].sort();
-    h += '<div class="pm-seg" role="tablist">' + VIEWS.map(v => '<button type="button" role="tab" aria-selected="' + (S.view === v[0]) + '" data-pm-view="' + v[0] + '">' + v[1] + '</button>').join('') + '</div>';
+    // 2026-12-07 SHUHEY「プルダウンの方が見やすい。全部出ちゃってて…すごくシンプルに」→ 見方・結果・経路・担当はプルダウン、検索窓は残す
+    const sel = (k, label, opts, cur) => '<label class="pm-sel"><span>' + label + '</span><select data-pm-sel="' + k + '">' +
+      opts.map(o => '<option value="' + esc(o[0]) + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
     h += '<div class="pm-search"><input id="pmQ" type="search" placeholder="お客様の名前・プランでさがす" value="' + esc(S.f.q) + '" autocomplete="off"></div>';
-    if (S.view !== 'won') h += chips('res', RES);
-    h += chips('cat', CAT);
-    if (S.view !== 'who') h += chips('who', [['', '担当：全員'], ['@others', '自分以外']].concat(members.map(m => [m, m])));
+    h += '<div class="pm-sels">' + sel('view', '見方', VIEWS, S.view) +
+      (S.view !== 'won' ? sel('res', '結果', [['', 'すべて']].concat(RES.slice(1)), S.f.res) : '') +
+      sel('cat', '経路', [['', 'すべて']].concat(CAT.slice(1)), S.f.cat) +
+      (S.view !== 'who' ? sel('who', '担当', [['', '全員'], ['@others', '自分以外']].concat(members.map(m => [m, m])), S.f.who) : '') + '</div>';
     if (S.view === 'cal') h += drawCal(all);
     else if (S.view === 'won') h += drawWon(all);
     else if (S.view === 'who') h += drawWho(all);
@@ -293,6 +293,11 @@
     if (t.closest('[data-pm-trans]')) { openTrans(); return; }
     const sk = t.closest('[data-pm-seek]');
     if (sk) { const v = $('#pmVideo'); if (v) { v.currentTime = Number(sk.dataset.pmSeek); v.play().catch(() => {}); if (!sk.closest('#pmTline')) v.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }
+  });
+  document.addEventListener('change', e => {
+    const k = e.target.dataset && e.target.dataset.pmSel; if (!k) return;
+    if (k === 'view') S.view = e.target.value; else S.f[k] = e.target.value;
+    S.show = 60; draw();
   });
   let qt;
   let tt;
