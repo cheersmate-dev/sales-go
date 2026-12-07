@@ -478,11 +478,23 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 .pm-vwrap { position: relative; }
 .pm-ov { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); display: flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 8px; background: rgba(3,17,71,.72); color: #fff; font-size: 12px; pointer-events: none; white-space: nowrap; overflow: hidden; }
 .pm-ov .tm { font: 700 11px var(--font-num); color: #fdc805; } .pm-ov b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; } .pm-ov small { display: none; }
-.pm-tline { position: relative; height: 22px; margin: 8px 0 2px; border-radius: 6px; background: var(--chip); overflow: visible; }
+.pm-tline { position: relative; height: 22px; margin: 14px 0 2px; border-radius: 6px; background: var(--chip); overflow: visible; }
 .pm-tline .seg { position: absolute; top: 3px; bottom: 3px; border: 0; padding: 0; border-left: 2px solid var(--card); border-radius: 3px; opacity: .55; }
 .pm-tline .seg.on { opacity: 1; } .pm-tline .seg.star::after { content: '★'; position: absolute; top: -15px; left: -4px; font-size: 11px; color: #e0a800; }
 .pm-tline .pm-head-pos { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1px; border-radius: 2px; background: #e5484d; left: 0; pointer-events: none; z-index: 2; }
 .k0 { background: #9aa3b5; } .k1 { background: #7cc4fa; } .k2 { background: #3b82f6; } .k3 { background: #22a06b; } .k4 { background: #0ea5a4; } .k5 { background: #f59e0b; } .k6 { background: #e5484d; } .k7 { background: #8b5cf6; }
+.pm-rv { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+.pm-rv-why, .pm-rv-need { padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.pm-rv-why.ok { border-left: 4px solid var(--accent); } .pm-rv-why.ng { border-left: 4px solid #e5484d; } .pm-rv-need { border-left: 4px solid #fdc805; }
+.pm-rv b { display: block; font-size: 12.5px; color: var(--sub); } .pm-rv p { margin: 3px 0 0; font-size: 14.5px; line-height: 1.65; color: var(--head); font-weight: 600; }
+.pm-pts { display: flex; flex-direction: column; gap: 6px; }
+.pm-pt { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.pm-pt .tm { flex: none; min-width: 52px; text-align: center; font: 700 12px/22px var(--font-num); border-radius: 6px; background: var(--chip); color: var(--accent); }
+.pm-pt .tx b { display: block; font-size: 14px; color: var(--head); } .pm-pt .tx small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.55; color: var(--sub); }
+.pm-pt em { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; margin-right: 6px; vertical-align: 1px; color: #fff; }
+.pm-pt.good em { background: #1f9d55; } .pm-pt.fix em { background: #e5484d; } .pm-pt.need em { background: #fdc805; color: #031147; }
+.pm-tline .pin { position: absolute; top: -9px; width: 10px; height: 10px; margin-left: -5px; padding: 0; border: 2px solid var(--card); border-radius: 50%; z-index: 3; }
+.pm-tline .pin.good { background: #1f9d55; } .pm-tline .pin.fix { background: #e5484d; } .pm-tline .pin.need { background: #fdc805; }
 .pm-chs { display: flex; flex-direction: column; gap: 6px; }
 .pm-ch { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 .pm-ch.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
