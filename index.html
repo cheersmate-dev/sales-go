@@ -1038,13 +1038,17 @@ function card(r) {
   if (r.project === '旅キャリ' && r.tabi_ops) {   // 旅キャリのキャンセル・日程変更（受け口が me の tabi_ops で許したときだけ・2026-11-27 Sales GO!-004）
     const t2w = !!(D.features && (D.features.op_tabi2_write === true || D.features.op_tabi2_write === 'on'));   // 二次面談の書き込み（段3・Mac mini の second_write と合わせて入れる）
     const two = r.kind === 'tabi2', rebook = !two && String(r.tabi_ops).split(',').indexOf('rebook') >= 0;   // 一次の取り直し（段3・SGO_FEATURES の tabi_rebook のときだけ）
-    if (rebook) h += '<div class="act"><h3>面談の日時が変わったとき</h3><button class="go" type="button" data-op="rebook"' + dis + '>日程を取り直してもらう</button>' +
-      '<div class="note">いまの予約を「キャンセル（連絡あり）」にして、旅キャリのチャンネルに日程変更を知らせます。新しい日時は、お客様に予約URLから取り直してもらいます（予約URLは終わったあとに出ます。LINE で送ってください）。お客様へは自動では何も送りません。</div></div>';
+    const rr = !two && tabiRemindOn();   // 日程変更用のリマインド（2026-12-07・SGO_FEATURES の tabi_remind のときだけ）：新しい日時で Zoom 入りの案内が自動で届く
+    const rebookBlock = '<button class="go' + (rr ? ' second' : '') + '" type="button" data-op="rebook"' + dis + '>日程を取り直してもらう</button>' +
+      '<div class="note">いまの予約を「キャンセル（連絡あり）」にして、旅キャリのチャンネルに日程変更を知らせます。新しい日時は、お客様に予約URLから取り直してもらいます（予約URLは終わったあとに出ます。LINE で送ってください）。お客様へは自動では何も送りません。</div>';
+    if (rebook && !rr) h += '<div class="act"><h3>面談の日時が変わったとき</h3>' + rebookBlock + '</div>';
     else h += '<div class="act"><h3>' + (two ? '二次面談の日時が変わったとき' : '面談の日時が変わったとき') + '</h3><input type="datetime-local" step="900" data-dt="' + esc(id) + '" value="' + esc(DT[id] || '') + '">' +
       '<button class="go" type="button" data-op="reschedule"' + dis + '>日程変更した</button>' +
       '<div class="note">' + (two ? (t2w ? '二次面談のカレンダー予定を新しい日時に作り直し、共有顧客リストの二次面談日時を直して、旅キャリのチャンネルに日程変更を知らせます。' : '旅キャリのチャンネルに日程変更を知らせます。共有顧客リストと二次面談のカレンダーは変わりません（必要なら手で直してください）。')
+        : rr ? 'お客様と決めた新しい日時を入れてください。いまの日時のリマインドを止めて、新しい日時でリマインド（日時と Zoom 入り）を組み直し、旅キャリのチャンネルに日程変更を知らせます。UTAGE（旅キャリ側）の予約は元の日時のまま残ります。'
         : '新しい日時を記録して、いまの日時のリマインドを止めます。UTAGE（旅キャリ側）の予約は元の日時のまま残ります。旅キャリのチャンネルに日程変更を知らせます。') +
-      ' 新しい日時の Zoom の案内は自動では届かないので、LINE チャットで伝えてください。</div></div>';
+      (rr ? ' お客様へいますぐ送るものはないので、日時が変わったことは担当から一言伝えてください。' : ' 新しい日時の Zoom の案内は自動では届かないので、LINE チャットで伝えてください。') +
+      (rebook && rr ? '<div style="margin-top:10px">日時がまだ決まっていないときは、お客様に選び直してもらうこともできます。</div>' + rebookBlock : '') + '</div></div>';
     h += '<div class="act"><button class="go undo" type="button" data-cancel="1"' + dis + '>この面談をキャンセルにする</button><div class="note">' +
       (two ? (t2w ? '一次面談の予約のメモに【二次面談キャンセル】を書き、二次面談のカレンダー予定を消し、共有顧客リストを二次面談なし（希望×・日時は空）にして、旅キャリのチャンネルに知らせます。' : '旅キャリのチャンネルにキャンセルを知らせます。共有顧客リストとカレンダーは変わりません。') : 'UTAGE（旅キャリ側）の予約を「キャンセル（連絡あり）」にして、旅キャリのチャンネルに知らせます。') +
       'お客様には何も送りません。</div></div>';
@@ -1094,6 +1098,9 @@ function card(r) {
   return h + '</div></div>';
 }
 const DT = {}, MB = {};   // 入力途中の日時・担当（描き直しても消さない）
+// 旅キャリの日程変更用のリマインド（2026-12-07）：受け口の SGO_FEATURES に tabi_remind を入れたときだけ、説明を「自動で届く」に変える
+function tabiRemindOn() { const f = (D && D.features) || {}; return f.tabi_remind === 'on' || f.tabi_remind === true; }
+
 // ---- 日程変更待ち・ヒアリング期限・全員の空き（2026-11-26 SHUHEY） ----
 function leftText(s) {
   const d = parse(s); if (!d) return '';
@@ -1164,7 +1171,9 @@ function askOp(op, id) {
       ? (D.features && (D.features.op_tabi2_write === true || D.features.op_tabi2_write === 'on')
         ? ['二次面談のカレンダー予定を新しい日時に作り直します（古い予定は消します）', '共有顧客リストの二次面談日時を新しい日時にします', '旅キャリのチャンネル（#アポ獲得速報・#登録速報）に日程変更を知らせます', 'お客様へは何も送りません（新しい日時と Zoom は担当から伝えてください）']
         : ['旅キャリのチャンネル（#アポ獲得速報・#登録速報）に日程変更を知らせます', '共有顧客リストの二次面談日時と二次面談のカレンダーは変わりません', 'お客様へは何も送りません（新しい日時と Zoom は担当から伝えてください）'])
-      : ['新しい日時を記録して、いまの日時のリマインドを止めます', 'UTAGE（旅キャリ側）の予約そのものは元の日時のまま残ります', '旅キャリのチャンネル（#アポ獲得速報・#登録速報）に日程変更を知らせます', 'お客様へは何も送りません（新しい日時と Zoom は担当から伝えてください）'];
+      : tabiRemindOn()
+        ? ['いまの日時のリマインドを止めます', '新しい日時でリマインドを組み直します（日時と Zoom 入り・元の予約と同じ担当の Zoom）', 'UTAGE（旅キャリ側）の予約そのものは元の日時のまま残ります', '旅キャリのチャンネル（#アポ獲得速報・#登録速報）に日程変更を知らせます', 'お客様へいますぐ送るものはありません（日時が変わったことは担当から一言伝えてください）']
+        : ['新しい日時を記録して、いまの日時のリマインドを止めます', 'UTAGE（旅キャリ側）の予約そのものは元の日時のまま残ります', '旅キャリのチャンネル（#アポ獲得速報・#登録速報）に日程変更を知らせます', 'お客様へは何も送りません（新しい日時と Zoom は担当から伝えてください）'];
   }
   if (op === 'member') {
     const nm = MB[id] || '', nv = DT['m_' + id] || '', cur = String(r.member || '').toUpperCase();
@@ -2156,7 +2165,7 @@ function demoData() {
     ok: true, now: stamp(now), today: ymd(now),
     user: { name: me, role: DEMO_ADMIN ? 'admin' : 'member', member: mine },
     members: DEMO_ADMIN ? ['MIKA', 'RYO', 'NAO', 'KEN'] : ['MIKA', 'RYO', 'NAO', 'KEN'],
-    features: { report_ad: 'on', report_tabi: 'on', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', report_once: params.get('once') === '1', op_tabi2_write: params.get('t2w') === '1',   // 見本：?once=1 報告は1回だけ／?t2w=1 二次面談の書き込み（段3）
+    features: { report_ad: 'on', report_tabi: 'on', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', report_once: params.get('once') === '1', op_tabi2_write: params.get('t2w') === '1', tabi_remind: params.get('rr') === '1' ? 'on' : '',   // ?rr=1 旅キャリの日程変更用リマインド（2026-12-07）   // 見本：?once=1 報告は1回だけ／?t2w=1 二次面談の書き込み（段3）
       line_go: 'send', case_ask: 'on', ...(params.get('tl') === '1' ? { tabi_line: 'read' } : params.get('tl') === '2' ? { tabi_line: 'send' } : {}) },   // 旅キャリの LINE（Sales GO!-026）は ?tl=1（見るだけ）／?tl=2（返信ボタン）のときだけ
     meta: { list_updated_at: at(0, now.getHours(), Math.floor(now.getMinutes() / 10) * 10), tabi_updated_at: '', stale: '' },
     meetings, busy: { KAZUKI: [at(1, 12, 0)], YUSUKE: [], HIROE: [at(1, 13, 0)], SAKI: [], YURIE: [at(1, 12, 0)], SHUHEY: [] }, priority: [['KAZUKI', 'YUSUKE', 'HIROE'], ['SAKI', 'YURIE'], ['SHUHEY']],
@@ -2244,7 +2253,7 @@ function demoApi(action, body) {
       if (r && q.op === 'hold') { r.reminder = 'off'; r.reminder_text = '停止中'; }
       if (r && q.op === 'resume') { r.reminder = 'on'; r.reminder_text = '配信中'; r.hold_text = ''; }
       if (r && q.op === 'reschedule') {   // 受け口と同じ形：start は UTAGE の日時のまま、manual_new_start に新しい日時（過ぎた予約も時刻前に戻る）
-        r.manual_new_start = q.arg; r.past = ''; r.reminder = 'on'; r.reminder_text = r.project === '旅キャリ' ? '止めています（日程変更・新しい日時の案内は担当から）' : '配信中';
+        r.manual_new_start = q.arg; r.past = ''; r.reminder = 'on'; r.reminder_text = r.project === '旅キャリ' ? (tabiRemindOn() && r.kind === 'tabi1' ? '新しい日時で配信中（日程変更用のリマインド）' : '止めています（日程変更・新しい日時の案内は担当から）') : '配信中';
         r.hold_text = '手動で日程変更（UTAGEの予約は ' + mdt(r.start) + ' のまま）'; if (r.report === 'needed') r.report = '';
       }
       if (r && q.op === 'rebook') {
