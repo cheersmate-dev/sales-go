@@ -97,10 +97,16 @@
         const m = b.match(/(\d{1,2}:\d{2}(?::\d{2})?)[.,]\d+\s*-->[^\n]*\n([\s\S]+)/);
         if (m) out.push({ t: sec(m[1]), s: m[2].trim().replace(/\n/g, ' ') });
       });
-    } else String(t).replace(/\r/g, '').split(/\n/).forEach(l => {
-      const m = l.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*(.*)$/);
-      if (m && m[2]) out.push({ t: sec(m[1]), s: m[2] }); else if (l.trim()) out.push({ t: null, s: l.trim() });
-    });
+    } else {   // .txt・社長の面談の文字起こし.md（「0:44」「44 秒」「話した言葉」の3行ずつ）にも合わせる
+      let pend = null;
+      String(t).replace(/\r/g, '').split(/\n/).forEach(l => {
+        l = l.trim(); if (!l) return;
+        const m = l.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*(.*)$/);
+        if (m && !m[2]) { pend = sec(m[1]); return; }
+        if (/^(\d+\s*時間\s*)?(\d+\s*分\s*)?\d+\s*秒$/.test(l)) return;
+        if (m) out.push({ t: sec(m[1]), s: m[2] }); else { out.push({ t: pend, s: l }); pend = null; }
+      });
+    }
     return out;
   }
   async function openTrans() {
