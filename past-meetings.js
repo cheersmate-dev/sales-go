@@ -1,44 +1,51 @@
 // 過去の商談（2026-12-07 SHUHEY「Sales GO! の中で過去の商談動画を見られるように」）
-// 結果が決まった面談（成約／失注／キャンセル等）の一覧と学びメモを、営業メンバー全員が見られる。資料タブのいちばん上から開く。
+// 結果が決まった面談（成約／失注／キャンセル等）の一覧と学びメモを、営業メンバー全員が見られる。下のタブ「動画」（一覧・カレンダー・成約者・担当者の4つの見方）。
 // 受け口の past_meetings（id なし＝一覧・id あり＝学びメモ・動画と文字起こしの4時間リンク付きの1件）を読むだけ。
 // 動画は Dropbox の4時間リンクを <video> でそのまま再生（Sales GO! を通らない）。ダウンロードのボタンは出さない。
 // index.html の api・openSheet・esc・toast・errMsg・D・DEMO を使う。公開リポジトリなので、お客様の名前・データ・秘密の値はここに書かない（見本は架空）。
 (function () {
   'use strict';
-  const S = { list: null, updated: '', f: { res: '', cat: '', who: '', q: '' }, show: 60, cur: null };
+  // 2026-12-07 SHUHEY「動画っていうタブを作って…カレンダーからも、一覧からも、成約者からも、担当者からでも見れる」→ 下のタブ「動画」に4つの見方
+  const S = { list: null, updated: '', err: '', loading: false, view: 'list', f: { res: '', cat: '', who: '', q: '' }, show: 60, cur: null, ym: '', day: '' };
+  const VIEWS = [['list', '一覧'], ['cal', 'カレンダー'], ['won', '成約者'], ['who', '担当者']];
   const RES = [['', '結果：すべて'], ['成約', '成約'], ['失注', '失注'], ['他', 'キャンセル・その他']];
   const CAT = [['', '経路：すべて'], ['広告経由', '広告経由'], ['旅キャリ', '旅キャリ']];
   const me = () => { try { return String((D && D.user && (D.user.member || D.user.name)) || '').toUpperCase(); } catch (e) { return ''; } };
   const top = t => '<div class="sh-top"><h3>' + t + '</h3><button class="x" type="button" data-close>閉じる</button></div>';
   const ymd = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '/' + Number(m[2]) + '/' + Number(m[3]) : esc(s); };
   const resCls = r => r === '成約' ? 'ok' : r === '失注' ? 'ng' : 'etc';
+  const box = () => document.getElementById('v-video');
 
-  function entry() {
-    return '<button type="button" class="pm-entry" data-pm-open><b>🎬 過去の商談</b><span>成約・失注した面談を、ほかの人の分も見て学べます</span><i aria-hidden="true">›</i></button>';
-  }
+  function entry() { return ''; }   // 資料タブの入口は「動画」タブに移した（呼ばれても何も出さない）
 
   async function get(body) {
     if (DEMO) return demo(body);
     return api('past_meetings', body || {});
   }
 
-  async function open() {
-    S.cur = null;
-    if (!S.list) {
-      openSheet(top('🎬 過去の商談') + '<div class="note">読み込んでいます…</div>', 'pm');
-      const j = await get({});
-      if (!$('#sheet').classList.contains('on')) return;
-      if (!j.ok) { openSheet(top('🎬 過去の商談') + '<div class="box y">' + (j.error === 'action' ? 'この機能は準備中です。まもなく見られるようになります。' : esc(errMsg(j))) + '</div>', 'pm'); return; }
-      S.list = j.meetings || []; S.updated = j.updated || '';
-    }
-    drawList();
+  async function load() {
+    if (S.loading) return; S.loading = true; S.err = '';
+    const j = await get({});
+    S.loading = false;
+    if (!j.ok) S.err = j.error === 'action' ? 'この機能は準備中です。まもなく見られるようになります。' : errMsg(j);
+    else { S.list = j.meetings || []; S.updated = j.updated || ''; }
+    draw();
   }
 
-  function pass(m) {
+  // 下のタブ「動画」を描く（render() から毎回呼ばれる。動画タブを開いているときだけ描く）
+  function render() {
+    if (typeof TAB === 'undefined' || TAB !== 'video' || !box()) return;
+    if (!S.list && !S.err) { box().innerHTML = '<div class="sec-h"><h2>🎬 過去の商談</h2></div><div class="note">読み込んでいます…</div>'; load(); return; }
+    if (document.activeElement && /^pmQ$/.test(document.activeElement.id)) return;   // 打っている途中に読み直しが来ても描き直さない
+    draw();
+  }
+  function open() { if (typeof showTab === 'function') showTab('video'); }
+
+  function pass(m, skip) {
     const f = S.f;
-    if (f.res === '他' ? (m.result === '成約' || m.result === '失注') : (f.res && m.result !== f.res)) return false;
+    if (skip !== 'res' && (f.res === '他' ? (m.result === '成約' || m.result === '失注') : (f.res && m.result !== f.res))) return false;
     if (f.cat && m.cat !== f.cat) return false;
-    if (f.who === '@others' ? m.member === me() : (f.who && m.member !== f.who)) return false;
+    if (skip !== 'who' && (f.who === '@others' ? m.member === me() : (f.who && m.member !== f.who))) return false;
     if (f.q) { const q = f.q.replace(/\s/g, ''); if ((m.name + m.plan + m.member).replace(/\s/g, '').indexOf(q) < 0) return false; }
     return true;
   }
@@ -46,25 +53,80 @@
   function chips(k, opts) {
     return '<div class="chips">' + opts.map(o => '<button type="button" class="' + (S.f[k] === o[0] ? 'on' : '') + '" data-pm-f="' + k + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>').join('') + '</div>';
   }
+  const card = m => '<button type="button" class="pm-card" data-pm-id="' + esc(m.id) + '">' +
+    '<span class="pm-l"><b>' + esc(m.name) + '</b><small>' + ymd(m.date) + '・' + esc(m.member) + '・' + esc(m.cat) + (m.plan ? '・' + esc(m.plan) : '') + '</small></span>' +
+    '<span class="pm-r"><span class="pm-res ' + resCls(m.result) + '">' + esc(m.result) + '</span><span class="pm-ic">' +
+    (m.video ? '<span title="動画">🎬</span>' : '') + (m.has_memo ? '<span title="学びメモ">📝</span>' : '') + (m.trans ? '<span title="文字起こし">💬</span>' : '') + '</span></span></button>';
+  const more = n => n > S.show ? '<button type="button" class="go second" data-pm-more style="margin-top:8px">もっと見る（あと' + (n - S.show) + '件）</button>' : '';
+  const empty = all => '<div class="empty">' + (all ? '条件に合う面談がありません。' : 'まだありません。結果が決まった面談が、毎晩ここに増えていきます。') + '</div>';
 
-  function drawList(keepScroll) {
-    const sy = keepScroll ? $('#sheet').scrollTop : 0;
-    const all = S.list || [], rows = all.filter(pass);
+  function draw() {
+    const el = box(); if (!el) return;
+    let h = '<div class="sec-h"><h2>🎬 過去の商談</h2><span class="hint">押すと動画と学びメモ</span></div>';
+    if (S.err) { el.innerHTML = h + '<div class="box y">' + esc(S.err) + '</div>'; return; }
+    const all = S.list || [];
     const members = [...new Set(all.map(m => m.member))].sort();
-    let h = top('🎬 過去の商談');
+    h += '<div class="pm-seg" role="tablist">' + VIEWS.map(v => '<button type="button" role="tab" aria-selected="' + (S.view === v[0]) + '" data-pm-view="' + v[0] + '">' + v[1] + '</button>').join('') + '</div>';
     h += '<div class="pm-search"><input id="pmQ" type="search" placeholder="お客様の名前・プランでさがす" value="' + esc(S.f.q) + '" autocomplete="off"></div>';
-    h += chips('res', RES) + chips('cat', CAT) +
-      chips('who', [['', '担当：全員'], ['@others', '自分以外']].concat(members.map(m => [m, m])));
-    h += '<div class="pm-count">' + rows.length + '件' + (rows.length !== all.length ? '（全' + all.length + '件）' : '') + '</div>';
-    if (!rows.length) h += '<div class="empty">' + (all.length ? '条件に合う面談がありません。' : 'まだありません。結果が決まった面談が、毎晩ここに増えていきます。') + '</div>';
-    h += rows.slice(0, S.show).map(m => '<button type="button" class="pm-card" data-pm-id="' + esc(m.id) + '">' +
-      '<span class="pm-l"><b>' + esc(m.name) + '</b><small>' + ymd(m.date) + '・' + esc(m.member) + '・' + esc(m.cat) + (m.plan ? '・' + esc(m.plan) : '') + '</small></span>' +
-      '<span class="pm-r"><span class="pm-res ' + resCls(m.result) + '">' + esc(m.result) + '</span><span class="pm-ic">' +
-      (m.video ? '<span title="動画">🎬</span>' : '') + (m.has_memo ? '<span title="学びメモ">📝</span>' : '') + (m.trans ? '<span title="文字起こし">💬</span>' : '') + '</span></span></button>').join('');
-    if (rows.length > S.show) h += '<button type="button" class="go second" data-pm-more style="margin-top:8px">もっと見る（あと' + (rows.length - S.show) + '件）</button>';
+    if (S.view !== 'won') h += chips('res', RES);
+    h += chips('cat', CAT);
+    if (S.view !== 'who') h += chips('who', [['', '担当：全員'], ['@others', '自分以外']].concat(members.map(m => [m, m])));
+    if (S.view === 'cal') h += drawCal(all);
+    else if (S.view === 'won') h += drawWon(all);
+    else if (S.view === 'who') h += drawWho(all);
+    else { const rows = all.filter(m => pass(m)); h += '<div class="pm-count">' + rows.length + '件' + (rows.length !== all.length ? '（全' + all.length + '件）' : '') + '</div>' + (rows.length ? rows.slice(0, S.show).map(card).join('') + more(rows.length) : empty(all.length)); }
     h += '<div class="note">結果が決まった面談だけが出ます（毎晩更新' + (S.updated ? '・' + esc(S.updated) : '') + '）。お客様の顔と声が映る大切な記録です。社外の人に見せたり、画面を撮って送ったりしないでください。</div>';
-    openSheet(h, 'pm');
-    $('#sheet').scrollTop = sy;
+    el.innerHTML = h;
+  }
+
+  // カレンダー：月ごとのマス。日を押すと、その日の面談が下に出る
+  function drawCal(all) {
+    const rows = all.filter(m => pass(m));
+    if (!S.ym) { const d = rows.map(m => String(m.date).slice(0, 7)).sort().pop(); S.ym = d || new Date().toISOString().slice(0, 7); }
+    const [y, mo] = S.ym.split('-').map(Number);
+    const byDay = {};
+    rows.forEach(m => { if (String(m.date).slice(0, 7) === S.ym) (byDay[Number(String(m.date).slice(8, 10))] = byDay[Number(String(m.date).slice(8, 10))] || []).push(m); });
+    const first = new Date(y, mo - 1, 1).getDay(), days = new Date(y, mo, 0).getDate();
+    const n = Object.values(byDay).reduce((a, x) => a + x.length, 0);
+    let h = '<div class="pm-cal-nav"><button type="button" data-pm-ym="-1" aria-label="前の月">‹</button><b>' + y + '年' + mo + '月</b><span>' + n + '件</span><button type="button" data-pm-ym="1" aria-label="次の月">›</button></div>';
+    h += '<div class="pm-cal">' + ['日', '月', '火', '水', '木', '金', '土'].map(w => '<span class="w">' + w + '</span>').join('');
+    for (let i = 0; i < first; i++) h += '<span></span>';
+    for (let d = 1; d <= days; d++) {
+      const xs = byDay[d] || [], key = S.ym + '-' + String(d).padStart(2, '0');
+      h += xs.length ? '<button type="button" class="d has' + (S.day === key ? ' on' : '') + '" data-pm-day="' + key + '"><i>' + d + '</i><span class="dots">' +
+        xs.slice(0, 3).map(m => '<em class="' + resCls(m.result) + '"></em>').join('') + '</span>' + (xs.length > 1 ? '<small>' + xs.length + '</small>' : '') + '</button>'
+        : '<span class="d"><i>' + d + '</i></span>';
+    }
+    h += '</div><div class="pm-legend"><span><em class="ok"></em>成約</span><span><em class="ng"></em>失注</span><span><em class="etc"></em>キャンセル・その他</span></div>';
+    if (S.day && S.day.slice(0, 7) === S.ym) {
+      const xs = rows.filter(m => String(m.date).slice(0, 10) === S.day);
+      h += '<div class="sec-h"><h2>' + ymd(S.day) + '</h2><span class="hint">' + xs.length + '件</span></div>' + (xs.length ? xs.map(card).join('') : empty(1));
+    } else h += '<div class="note" style="margin-top:6px">色のついた日を押すと、その日の面談が出ます。</div>';
+    return h;
+  }
+
+  // 成約者：成約したお客様だけを、プランごとに
+  function drawWon(all) {
+    const rows = all.filter(m => m.result === '成約' && pass(m, 'res'));
+    if (!rows.length) return empty(all.length);
+    const g = {};
+    rows.forEach(m => (g[m.plan || 'プラン未記入'] = g[m.plan || 'プラン未記入'] || []).push(m));
+    const keys = Object.keys(g).sort((a, b) => g[b].length - g[a].length);
+    return '<div class="pm-count">成約 ' + rows.length + '人</div>' + keys.map(k =>
+      '<details class="pm-grp" open><summary><b>' + esc(k) + '</b><span>' + g[k].length + '人</span></summary>' + g[k].map(card).join('') + '</details>').join('');
+  }
+
+  // 担当者：1人ずつ件数と成約の数。押すとその人の一覧へ
+  function drawWho(all) {
+    const rows = all.filter(m => pass(m, 'who'));
+    const g = {};
+    rows.forEach(m => { const x = g[m.member] = g[m.member] || { n: 0, ok: 0, ng: 0 }; x.n++; if (m.result === '成約') x.ok++; else if (m.result === '失注') x.ng++; });
+    const keys = Object.keys(g).sort((a, b) => g[b].n - g[a].n);
+    if (!keys.length) return empty(all.length);
+    return '<div class="pm-who">' + keys.map(k => { const x = g[k], r = x.ok + x.ng ? Math.round(x.ok * 100 / (x.ok + x.ng)) : 0;
+      return '<button type="button" class="pm-wcard" data-pm-who="' + esc(k) + '"><b>' + esc(k) + (k === me() ? '<small>（自分）</small>' : '') + '</b>' +
+        '<span class="n">' + x.n + '<small>件</small></span><span class="s">成約 ' + x.ok + '・失注 ' + x.ng + (x.ok + x.ng ? '・成約率 ' + r + '%' : '') + '</span>' +
+        '<span class="bar"><i style="width:' + r + '%"></i></span></button>'; }).join('') + '</div>';
   }
 
   async function detail(id) {
@@ -72,9 +134,9 @@
     openSheet(top('🎬 ' + esc(m0.name || '過去の商談')) + '<div class="note">読み込んでいます…</div>', 'pm');
     const j = await get({ id });
     if (!$('#sheet').classList.contains('on')) return;
-    if (!j.ok) { openSheet(top('🎬 過去の商談') + '<button type="button" class="pm-back" data-pm-back>‹ 一覧へ</button><div class="box y">' + esc(errMsg(j)) + '</div>', 'pm'); return; }
+    if (!j.ok) { openSheet(top('🎬 過去の商談') + '<div class="box y">' + esc(errMsg(j)) + '</div>', 'pm'); return; }
     const m = S.cur = j.meeting;
-    let h = top('🎬 ' + esc(m.name)) + '<button type="button" class="pm-back" data-pm-back>‹ 一覧へ</button>';
+    let h = top('🎬 ' + esc(m.name));
     h += '<div class="pm-head"><span class="pm-res ' + resCls(m.result) + '">' + esc(m.result) + '</span>' + ymd(m.date) + '・担当 ' + esc(m.member) + '・' + esc(m.cat) + (m.plan ? '・' + esc(m.plan) : '') + '</div>';
     if (m.video_url) h += '<video class="pm-player" id="pmVideo" controls playsinline preload="metadata" controlslist="nodownload" disablepictureinpicture oncontextmenu="return false" src="' + esc(m.video_url) + '"></video>' +
       '<div class="note">動画は ' + (m.video_mb ? '約' + (m.video_mb >= 1000 ? (m.video_mb / 1000).toFixed(1) + 'GB' : m.video_mb + 'MB') : '') + '。Wi-Fi で見るのがおすすめです。</div>';
@@ -143,15 +205,22 @@
     const t = e.target;
     if (t.closest('[data-pm-open]')) { open(); return; }
     if (t.closest('[data-close]') || t.id === 'scrim') { const v = $('#pmVideo'); if (v) v.pause(); }   // 閉じたら止める
-    const sh = t.closest('#sheet'); if (!sh || sh.dataset.kind !== 'pm') return;
-    const f = t.closest('[data-pm-f]');
-    if (f) { S.f[f.dataset.pmF] = f.dataset.v; S.show = 60; drawList(true); return; }
-    if (t.closest('[data-pm-more]')) { S.show += 60; drawList(true); return; }
-    if (t.closest('[data-pm-back]')) { const v = $('#pmVideo'); if (v) v.pause(); drawList(); return; }
+    const inTab = t.closest('#v-video'), sh = t.closest('#sheet');
+    if (inTab) {
+      const vw = t.closest('[data-pm-view]'); if (vw) { S.view = vw.dataset.pmView; S.show = 60; draw(); return; }
+      const f = t.closest('[data-pm-f]'); if (f) { S.f[f.dataset.pmF] = f.dataset.v; S.show = 60; draw(); return; }
+      if (t.closest('[data-pm-more]')) { S.show += 60; draw(); return; }
+      const ym = t.closest('[data-pm-ym]');
+      if (ym) { const [y, m] = S.ym.split('-').map(Number), d = new Date(y, m - 1 + Number(ym.dataset.pmYm), 1); S.ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); S.day = ''; draw(); return; }
+      const dy = t.closest('[data-pm-day]'); if (dy) { S.day = S.day === dy.dataset.pmDay ? '' : dy.dataset.pmDay; draw(); return; }
+      const w = t.closest('[data-pm-who]'); if (w) { S.f.who = w.dataset.pmWho; S.view = 'list'; S.show = 60; draw(); window.scrollTo(0, 0); return; }
+      const c = t.closest('[data-pm-id]'); if (c) detail(c.dataset.pmId);
+      return;
+    }
+    if (!sh || sh.dataset.kind !== 'pm') return;
     if (t.closest('[data-pm-trans]')) { openTrans(); return; }
     const sk = t.closest('[data-pm-seek]');
-    if (sk) { const v = $('#pmVideo'); if (v) { v.currentTime = Number(sk.dataset.pmSeek); v.play().catch(() => {}); v.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
-    const c = t.closest('[data-pm-id]'); if (c) detail(c.dataset.pmId);
+    if (sk) { const v = $('#pmVideo'); if (v) { v.currentTime = Number(sk.dataset.pmSeek); v.play().catch(() => {}); v.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }
   });
   let qt;
   let tt;
@@ -163,7 +232,7 @@
     clearTimeout(qt);
     qt = setTimeout(() => {
       S.f.q = e.target.value; S.show = 60;
-      const pos = e.target.selectionStart; drawList(true);
+      const pos = e.target.selectionStart; draw();
       const q = $('#pmQ'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (x) {} }
     }, 250);
   });
@@ -171,8 +240,12 @@
   // 見本（?demo=1）。名前はすべて架空
   const DEMO_LIST = [
     { id: 'd1', date: '2026-12-02', member: 'KAZUKI', cat: '広告経由', result: '成約', plan: 'キャリア', name: '見本 はなこ', video: true, video_mb: 410, trans: true, has_memo: true },
+    { id: 'd5', date: '2026-12-02', member: 'HIROE', cat: '旅キャリ', result: '失注', plan: '', name: '見本 みのる', video: true, video_mb: 380, trans: true, has_memo: true },
+    { id: 'd6', date: '2026-12-04', member: 'SHUHEY', cat: '広告経由', result: '成約', plan: '貿易', name: '見本 ゆうき', video: true, video_mb: 900, trans: true, has_memo: true },
+    { id: 'd7', date: '2026-12-05', member: 'YUSUKE', cat: '旅キャリ', result: '成約', plan: 'キャリア', name: '見本 あおい', video: true, video_mb: 300, trans: true, has_memo: true },
     { id: 'd2', date: '2026-11-28', member: 'SHUHEY', cat: '広告経由', result: '失注', plan: '英語', name: '見本 たろう', video: true, video_mb: 820, trans: false, has_memo: false },
     { id: 'd3', date: '2026-11-20', member: 'HIROE', cat: '旅キャリ', result: '成約', plan: '貿易', name: '見本 さくら', video: true, video_mb: 350, trans: true, has_memo: true },
+    { id: 'd8', date: '2026-11-14', member: 'KAZUKI', cat: '広告経由', result: '失注', plan: '', name: '見本 けん', video: true, video_mb: 420, trans: true, has_memo: true },
     { id: 'd4', date: '2026-11-11', member: 'YUSUKE', cat: '広告経由', result: 'クーオフ', plan: 'キャリア', name: '見本 じろう', video: true, video_mb: 290, trans: true, has_memo: false }
   ];
   const DEMO_MEMO = '## 1. 結論\n- **成約**。決め手は「1年後の働き方」が具体的に描けたこと\n## 4. 結果の見立てと根拠\n- 費用の不安は、分割の例を先に見せて解消\n## 5. 担当者の進め方\n- 良かった点：最初の10分を聞く時間にあてた\n- 次に良くなる点：家族への説明の材料を最後に渡す';
@@ -182,5 +255,5 @@
     return Promise.resolve({ ok: true, updated: '2026-12-07 03:30', meetings: DEMO_LIST });
   }
 
-  window.PM = { entry, open };
+  window.PM = { entry, open, render };
 })();

@@ -452,6 +452,29 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 @keyframes sk { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 /* 過去の商談（past-meetings.js・2026-12-07） */
+.pm-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; margin: 0 0 10px; border-radius: 12px; background: var(--chip); }
+.pm-seg button { border: 0; background: none; border-radius: 9px; padding: 8px 0; font-size: 13px; font-weight: 700; color: var(--sub); }
+.pm-seg button[aria-selected="true"] { background: var(--card); color: var(--head); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.pm-cal-nav { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; } .pm-cal-nav b { font-size: 16px; color: var(--head); } .pm-cal-nav span { flex: 1; font-size: 12px; color: var(--sub); }
+.pm-cal-nav button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; width: 40px; height: 36px; font-size: 18px; }
+.pm-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.pm-cal .w { text-align: center; font-size: 11px; color: var(--sub); padding: 2px 0; }
+.pm-cal .d { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-height: 48px; padding: 5px 0 4px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--sub); font-size: 13px; }
+.pm-cal .d i { font-style: normal; font-family: var(--font-num); }
+.pm-cal .d.has { border-color: var(--line); background: var(--card); color: var(--ink); font-weight: 700; }
+.pm-cal .d.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.pm-cal .d small { position: absolute; top: 2px; right: 4px; font-size: 10px; color: var(--sub); font-family: var(--font-num); }
+.pm-cal .dots { display: flex; gap: 3px; }
+.pm-cal em, .pm-legend em { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--sub); }
+.pm-cal em.ok, .pm-legend em.ok { background: var(--accent); } .pm-cal em.ng, .pm-legend em.ng { background: #9aa3b5; } .pm-cal em.etc, .pm-legend em.etc { background: #fdc805; }
+.pm-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--sub); margin: 8px 2px 0; } .pm-legend em { margin-right: 4px; }
+.pm-grp { margin-bottom: 8px; } .pm-grp summary { display: flex; justify-content: space-between; padding: 8px 4px; font-size: 14px; cursor: pointer; list-style: none; } .pm-grp summary::-webkit-details-marker { display: none; }
+.pm-grp summary b { color: var(--head); } .pm-grp summary span { font-size: 12px; color: var(--sub); }
+.pm-who { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.pm-wcard { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.pm-wcard b { font-size: 15px; color: var(--head); } .pm-wcard b small { font-size: 11px; color: var(--sub); font-weight: 400; }
+.pm-wcard .n { font: 700 24px/1.1 var(--font-num); } .pm-wcard .n small { font-size: 12px; margin-left: 2px; } .pm-wcard .s { font-size: 12px; color: var(--sub); }
+.pm-wcard .bar { height: 5px; border-radius: 3px; background: var(--chip); overflow: hidden; } .pm-wcard .bar i { display: block; height: 100%; background: var(--accent); }
 .pm-entry { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; width: 100%; text-align: left; margin: 6px 0 4px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--accent); background: var(--card); color: var(--ink); }
 .pm-entry b { font-size: 16px; color: var(--head); } .pm-entry span { grid-column: 1; font-size: 12px; color: var(--sub); } .pm-entry i { grid-column: 2; grid-row: 1 / 3; font-style: normal; font-size: 22px; color: var(--accent); }
 .pm-search input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); margin-bottom: 8px; }
@@ -495,6 +518,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
   <section id="v-num" hidden></section>
   <section id="v-docs" hidden></section>
   <section id="v-line" hidden></section>
+  <section id="v-video" hidden></section>
 </main>
 
 <button class="fab" id="fab" type="button" aria-label="営業Botを開く"><small>営業</small><b>Bot</b></button>
@@ -506,6 +530,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
     <button class="tab" type="button" data-tab="line" aria-selected="false" hidden>LINE<span class="badge" hidden></span></button>
     <button class="tab" type="button" data-tab="report" aria-selected="false">報告<span class="badge" data-badge="report" hidden></span></button>
     <button class="tab" type="button" data-tab="num" aria-selected="false">数字</button>
+    <button class="tab" type="button" data-tab="video" aria-selected="false">動画</button>
     <button class="tab" type="button" data-tab="docs" aria-selected="false">資料</button>
   </div>
 </nav>
@@ -736,6 +761,7 @@ function render() {
   $('#who').hidden = true;
   $('#demoBar').hidden = !DEMO;
   renderToday(); renderMeet(); renderReport(); renderNum(); renderDocs();
+  if (window.PM) PM.render();   // 動画タブ（過去の商談・2026-12-07）
   if (window.LG) { LG.view(); LG.syncTab(); }   // LINE GO!（Sales GO!-007）
   const need = rowsVis().filter(r => r.report === 'needed').length;
   const today = rowsVis().filter(r => String(r.start).slice(0, 10) === D.today && r.past !== '1').length;
@@ -1786,7 +1812,7 @@ function renderDocs() {
   const isUtageLogin = l => UTAGE_LOGIN.some(u => (l.url || '').replace(/\/+$/, '') === u.url);
   const pay = all.filter(l => /^pay:/.test(l.note || '')), links = all.filter(l => !/^pay:/.test(l.note || '') && !isUtageLogin(l));
   // 一番上は資料のリンク。押したらすぐその資料が開く（2026-11-28 SHUHEY「いきなりリンクに飛べるように」）
-  let h = (window.PM ? PM.entry() : '') + '<div class="sec-h"><h2>資料</h2><span class="hint">押すとすぐ開きます</span></div>' + (links.length ? '<div class="dgrid">' + links.map(l =>
+  let h = '<div class="sec-h"><h2>資料</h2><span class="hint">押すとすぐ開きます</span></div>' + (links.length ? '<div class="dgrid">' + links.map(l =>
     '<a class="dl" href="' + esc(safeUrl(l.url)) + '" target="_blank" rel="noopener noreferrer"><b>' + esc(l.title) + '</b>' + (l.note ? '<span>' + esc(l.note) + '</span>' : '') + '<i aria-hidden="true">↗</i></a>').join('') + '</div>' : '<div class="empty">まだありません</div>');
   h += '<div class="sec-h"><h2>UTAGEにログイン</h2><span class="hint">どちらかを押す</span></div><div class="ugrid">' + UTAGE_LOGIN.map(u =>
     '<a class="ubtn ' + u.cls + '" href="' + esc(u.url) + '" target="_blank" rel="noopener noreferrer"><b>' + esc(u.title) + ' ↗</b><span>' + esc(u.note) + '</span></a>').join('') + '</div>' +
@@ -1912,7 +1938,7 @@ function busyBtn(b) { return b && window.GoMotion ? GoMotion.loading(b) : { done
 // ---- 画面の切り替え・読み込み ----
 function showTab(t) {
   TAB = t;
-  ['today', 'meet', 'report', 'num', 'docs', 'line'].forEach(k => { $('#v-' + k).hidden = k !== t; });
+  ['today', 'meet', 'report', 'num', 'docs', 'line', 'video'].forEach(k => { $('#v-' + k).hidden = k !== t; });
   $$('[data-tab]').forEach(b => { if (b.classList.contains('tab')) b.setAttribute('aria-selected', b.dataset.tab === t); });
   if (!DEMO) ls.set('tab', t);
   render(); window.scrollTo(0, 0);
@@ -1954,7 +1980,7 @@ async function load(quiet, fresh) {
   if (j._cached && !fresh) setTimeout(() => load(true, true), 0);   // 中継の控えをまず出し、すぐ新しい答えに入れ替える（Sales GO!-020 段1）
 }
 function gate(title, text, paste) {
-  ['today', 'meet', 'report', 'num', 'docs', 'line'].forEach(k => { $('#v-' + k).hidden = true; });
+  ['today', 'meet', 'report', 'num', 'docs', 'line', 'video'].forEach(k => { $('#v-' + k).hidden = true; });
   // paste＝専用リンクを貼り付ける欄（ホーム画面に追加したアプリは Safari と保存場所が別で、#k=… も落ちるため・2026-11-26）
   const box = paste ? '<div class="gate-paste"><label class="l" for="gateKey">会社から届いた専用リンクを、ここに貼り付けてください</label>' +
     '<input type="text" id="gateKey" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…/sales-go/#k=…">' +
@@ -2229,14 +2255,14 @@ if (!DEMO && !KEY) gate('専用URLで開いてください', '会社から届い
 else if (!DEMO && !API) gate('準備中です', 'セールスGOはいま準備中です。使えるようになったら、会社からお知らせします。');
 else {
   const first = DEMO ? (params.get('tab') || 'today') : ls.get('tab', 'today');
-  TAB = ['today', 'meet', 'report', 'num', 'docs', 'line'].includes(first) ? first : 'today';
+  TAB = ['today', 'meet', 'report', 'num', 'docs', 'line', 'video'].includes(first) ? first : 'today';
   load().then(() => {
     if (!D) return;
     showTab(TAB);
     if (DEMO && params.get('open')) { OPEN = params.get('open'); renderMeet(); }
     if (DEMO && params.get('report')) startReport(params.get('report'));
     if (DEMO && params.get('bot') === '1') openBot();
-    if (DEMO && params.get('pm') && window.PM) PM.open();   // 見本で過去の商談を開く（pm=1）
+    if (DEMO && params.get('pm') && window.PM) PM.open();   // 見本で動画タブを開く（pm=1）
   });
 }
 </script>
