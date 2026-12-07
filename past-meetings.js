@@ -164,13 +164,17 @@
     const m = S.cur = j.meeting;
     let h = top('🎬 ' + esc(m.name));
     h += '<div class="pm-head"><span class="pm-res ' + resCls(m.result) + '">' + esc(m.result) + '</span>' + ymd(m.date) + '・担当 ' + esc(m.member) + '・' + esc(m.cat) + (m.plan ? '・' + esc(m.plan) : '') + '</div>' + flow(m);
-    const chs = (m.chapters || []).filter(c => c && c.t != null).sort((a, b) => a.t - b.t);
+    // 目次は配列、解説（2026-12-07）があると {chapters, review} の形で届く
+    const cw = m.chapters || [], rv = Array.isArray(cw) ? null : cw.review;
+    const chs = (Array.isArray(cw) ? cw : (cw.chapters || [])).filter(c => c && c.t != null).sort((a, b) => a.t - b.t);
+    const pts = rv && Array.isArray(rv.points) ? rv.points.filter(p => p && p.t != null).sort((a, b) => a.t - b.t) : [];
     if (m.video_url) h += '<div class="pm-vwrap"><video class="pm-player" id="pmVideo" controls playsinline preload="metadata" controlslist="nodownload" disablepictureinpicture oncontextmenu="return false" src="' + esc(m.video_url) + '"></video>' +
       (chs.length ? '<div class="pm-ov" id="pmOv" hidden></div>' : '') + '</div>' +
       '<div class="note">動画は ' + (m.video_mb ? '約' + (m.video_mb >= 1000 ? (m.video_mb / 1000).toFixed(1) + 'GB' : m.video_mb + 'MB') : '') + '。Wi-Fi で見るのがおすすめです。</div>';
     else h += '<div class="pm-video">' + (m.video ? 'いまは動画を開けません。少し時間をおいて開き直してください' : 'この面談は録画がありません') + '</div>';
     if (chs.length) {
       h += '<div class="pm-tline" id="pmTline" aria-label="場面の切れ目">' + '<i class="pm-head-pos" id="pmPos"></i></div>';
+      if (rv) h += review(m, rv, pts);
       h += '<div class="sec-h"><h2>📍 目次</h2><span class="hint">押すとその場面から再生</span></div><div class="pm-chs">' + chs.map((c, i) =>
         '<button type="button" class="pm-ch" data-pm-seek="' + c.t + '" data-pm-ci="' + i + '"><span class="tm">' + clock(c.t) + '</span><span class="tx"><b>' + (c.star ? '<em class="st">★学びどころ</em>' : '') +
         (c.kind ? '<em class="k ' + kcls(c.kind) + '">' + esc(c.kind) + '</em>' : '') + esc(c.title) + '</b>' + (c.note ? '<small>' + esc(c.note) + '</small>' : '') + '</span></button>').join('') + '</div>' +
@@ -182,8 +186,21 @@
       '<div class="empty">' + (m.member === 'SHUHEY' ? '社長の面談の学びメモは準備中です。' : 'この面談は学びメモがありません。') + '</div>';
     h += '<div class="note">お客様の顔と声が映る大切な記録です。社外の人に見せたり、画面を撮って送ったりしないでください。開いた記録が残ります。</div>';
     openSheet(h, 'pm');
-    S.chs = chs; S.ci = -1;
+    S.chs = chs; S.pts = pts; S.ci = -1;
     if (chs.length) wireChapters();
+  }
+
+  // 解説（2026-12-07 SHUHEY「この成約がなぜ良かったのか」「失注した人がなぜ失注したのか、マーケの観点と、セールスの流れからの添削。そのポイントがわかるように」）
+  const PT = { good: ['✓', '良かった'], fix: ['✎', '直すなら'], need: ['💡', 'ニーズ'] };
+  function review(m, rv, pts) {
+    const won = m.result === '成約';
+    return '<div class="sec-h"><h2>🧭 解説</h2><span class="hint">押すとその場面から再生</span></div><div class="pm-rv">' +
+      '<div class="pm-rv-why ' + (won ? 'ok' : 'ng') + '"><b>' + (won ? 'なぜ成約できたか' : 'なぜ失注したか') + '</b><p>' + esc(rv.why || '') + '</p></div>' +
+      (rv.need ? '<div class="pm-rv-need"><b>そもそものニーズ（マーケの観点）</b><p>' + esc(rv.need) + '</p></div>' : '') +
+      (pts.length ? '<div class="pm-pts">' + pts.map(p => { const k = PT[p.type] || PT.need;
+        return '<button type="button" class="pm-pt ' + esc(p.type) + '" data-pm-seek="' + p.t + '"><span class="tm">' + clock(p.t) + '</span><span class="tx"><b><em>' + k[0] + ' ' + k[1] + '</em>' +
+          esc(p.title || '') + '</b><small>' + esc(p.text || '') + '</small></span></button>'; }).join('') + '</div>' : '') +
+      '</div><div class="note">解説は、過去の成約・失注の分析を物差しに AI が文字起こしから作った見立てです。最後は録画で確かめてください。</div>';
   }
 
   // 動画の目次：再生している場面を、動画の上の札・下の帯・目次で光らせる（2026-12-07 SHUHEY「動画の中にタイムスタンプを置いて、分析した内容が表示される」）
@@ -202,6 +219,13 @@
         b.style.left = (c.t / d * 100) + '%'; b.style.width = Math.max(0.6, (end - c.t) / d * 100) + '%';
         b.title = clock(c.t) + ' ' + c.title; b.setAttribute('aria-label', clock(c.t) + ' ' + c.title);
         el.insertBefore(b, el.firstChild);
+      });
+      el.querySelectorAll('.pin').forEach(x => x.remove());
+      (S.pts || []).forEach(p => {   // 解説の場面を帯の上に小さな印で出す
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'pin ' + p.type; b.dataset.pmSeek = p.t; b.style.left = (p.t / d * 100) + '%';
+        b.title = clock(p.t) + ' ' + (PT[p.type] || PT.need)[1] + '：' + (p.title || ''); b.setAttribute('aria-label', b.title);
+        el.appendChild(b);
       });
       S.dur = d;
     };
@@ -338,10 +362,20 @@
     { t: 1100, title: 'プランの説明', note: 'キャリアプランの中身と、最初の3か月でやることを説明', kind: '説明', star: false },
     { t: 1500, title: 'クロージング', note: 'お客様から「やってみたい」が出て、申し込みの手順へ進む', kind: 'クロージング', star: true }
   ];
+  const DEMO_RV = {
+    '成約': { why: '費用の不安を最初に聞き、払い方の目処が立ってから中身に入ったので、「やってみたい」が本人から出た。', need: '今の働き方が窮屈で、海外経験を仕事に活かしたい人。成約した人の型（痛みがあり、払える）にそのまま当たる。',
+      points: [{ t: 72, type: 'need', title: '本音は「費用が不安」', text: '最初に一番の不安を言えたので、その後の説明が全部この不安への答えとして聞けている。' },
+        { t: 760, type: 'good', title: '家族への説明の材料', text: '反対を否定せず、相談に使える材料を渡すと約束。押し売りにならず安心につながった。' },
+        { t: 1500, type: 'good', title: '本人から「やりたい」', text: '価格の前に「やってみたい」が本人の言葉で出ている。この順番をまねしたい。' }] },
+    '失注': { why: '旅行は好きだが今の暮らしに不満が少なく、「今これを選ぶ理由」が最後まで出なかった。', need: 'すでに自由に働けていて、海外へ行く手段もほかにある。失注した人の型 A（払えるが今は要らない）。',
+      points: [{ t: 72, type: 'need', title: '満足度が高い', text: '今の暮らしに8割満足と答えている。ここで「このままでいいのか」を深掘りするとよかった。' },
+        { t: 420, type: 'fix', title: '比較の材料がない', text: '「自分でもできそう」に、自分でやった場合との比較を価格の前に1枚見せたい。' },
+        { t: 1100, type: 'fix', title: '当日限定で押さない', text: '「考えたい」に特典で押すより、「今日決める／見送る」を短く聞いて終えるのがよい。' }] }
+  };
   const DEMO_MEMO = '## 1. 結論\n- **成約**。決め手は「1年後の働き方」が具体的に描けたこと\n## 4. 結果の見立てと根拠\n- 費用の不安は、分割の例を先に見せて解消\n## 5. 担当者の進め方\n- 良かった点：最初の10分を聞く時間にあてた\n- 次に良くなる点：家族への説明の材料を最後に渡す';
   const DEMO_VTT = 'data:text/plain;charset=utf-8,' + encodeURIComponent('WEBVTT\n\n1\n00:00:05.000 --> 00:00:09.000\n担当: 今日はよろしくお願いします\n\n2\n00:01:12.000 --> 00:01:18.000\nお客様: 費用とローンのことが一番不安です\n\n3\n00:12:40.000 --> 00:12:47.000\n担当: 家族に相談するときの材料もお渡ししますね\n');
   function demo(b) {
-    if (b && b.id) { const m = DEMO_LIST.find(x => x.id === b.id); return Promise.resolve(m ? { ok: true, meeting: Object.assign({}, m, { memo: m.has_memo ? DEMO_MEMO : '', video_url: DEMO_VIDEO(), trans_url: m.trans ? DEMO_VTT : '', chapters: m.trans ? DEMO_CH : [] }) } : { ok: false, error: 'state' }); }
+    if (b && b.id) { const m = DEMO_LIST.find(x => x.id === b.id); return Promise.resolve(m ? { ok: true, meeting: Object.assign({}, m, { memo: m.has_memo ? DEMO_MEMO : '', video_url: DEMO_VIDEO(), trans_url: m.trans ? DEMO_VTT : '', chapters: m.trans ? (m.result === '成約' || m.result === '失注' ? { chapters: DEMO_CH, review: DEMO_RV[m.result] } : DEMO_CH) : [] }) } : { ok: false, error: 'state' }); }
     return Promise.resolve({ ok: true, updated: '2026-12-07 03:30', meetings: DEMO_LIST });
   }
 
