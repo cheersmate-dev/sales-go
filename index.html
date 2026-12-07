@@ -466,7 +466,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 .pm-cal .d small { position: absolute; top: 2px; right: 4px; font-size: 10px; color: var(--sub); font-family: var(--font-num); }
 .pm-cal .dots { display: flex; gap: 3px; }
 .pm-cal em, .pm-legend em { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--sub); }
-.pm-cal em.ok, .pm-legend em.ok { background: var(--accent); } .pm-cal em.ng, .pm-legend em.ng { background: #9aa3b5; } .pm-cal em.etc, .pm-legend em.etc { background: #fdc805; } .pm-cal em.pend, .pm-legend em.pend { background: transparent; border: 1px dashed #9aa3b5; box-sizing: border-box; }
+.pm-cal em.ok, .pm-legend em.ok { background: var(--accent); } .pm-cal em.ng, .pm-legend em.ng { background: #9aa3b5; } .pm-cal em.etc, .pm-legend em.etc { background: #fdc805; } .pm-cal em.pend, .pm-legend em.pend { background: transparent; border: 1px dashed #9aa3b5; box-sizing: border-box; } .pm-cal em.mid, .pm-legend em.mid { background: transparent; border: 2px solid var(--accent); box-sizing: border-box; }
 .pm-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--sub); margin: 8px 2px 0; } .pm-legend em { margin-right: 4px; }
 .pm-grp { margin-bottom: 8px; } .pm-grp summary { display: flex; justify-content: space-between; padding: 8px 4px; font-size: 14px; cursor: pointer; list-style: none; } .pm-grp summary::-webkit-details-marker { display: none; }
 .pm-grp summary b { color: var(--head); } .pm-grp summary span { font-size: 12px; color: var(--sub); }
@@ -498,7 +498,12 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 .pm-l { min-width: 0; } .pm-l b { display: block; font-size: 15px; } .pm-l small { display: block; font-size: 12px; color: var(--sub); margin-top: 2px; }
 .pm-r { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; } .pm-ic { font-size: 13px; letter-spacing: 2px; }
 .pm-res { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--chip); color: var(--ink); white-space: nowrap; }
-.pm-res.ok { background: var(--accent); color: var(--accent-ink); } .pm-res.ng { background: var(--line); } .pm-res.pend { background: transparent; border: 1px dashed #9aa3b5; padding: 1px 8px; }
+.pm-res.ok { background: var(--accent); color: var(--accent-ink); } .pm-res.ng { background: var(--line); } .pm-res.pend { background: transparent; border: 1px dashed #9aa3b5; padding: 1px 8px; } .pm-res.mid { background: transparent; border: 1px solid var(--accent); padding: 1px 8px; }
+.pm-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 10px; font-size: 12px; color: var(--sub, #6b7280); }
+.pm-flow span { display: inline-flex; flex-direction: column; padding: 4px 10px; border-radius: 10px; background: var(--chip); line-height: 1.35; }
+.pm-flow span b { font-size: 13px; color: var(--ink); }
+.pm-flow span.ok b { color: var(--ok, #15803d); } .pm-flow span.x { background: var(--badbg); } .pm-flow span.x b { color: var(--bad); }
+.pm-flow span.wait { background: transparent; border: 1px dashed #9aa3b5; } .pm-flow i { font-style: normal; color: #9aa3b5; }
 .pm-back { border: 0; background: none; color: var(--accent); font-weight: 700; font-size: 14px; padding: 4px 0 8px; }
 .pm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--sub); margin-bottom: 10px; }
 .pm-video { display: flex; align-items: center; justify-content: center; text-align: center; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--chip); color: var(--sub); font-size: 13px; padding: 12px; }
