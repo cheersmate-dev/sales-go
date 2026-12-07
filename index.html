@@ -464,6 +464,11 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 .pm-back { border: 0; background: none; color: var(--accent); font-weight: 700; font-size: 14px; padding: 4px 0 8px; }
 .pm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--sub); margin-bottom: 10px; }
 .pm-video { display: flex; align-items: center; justify-content: center; text-align: center; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--chip); color: var(--sub); font-size: 13px; padding: 12px; }
+.pm-player { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #000; }
+.pm-trans { max-height: 50vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; background: var(--card); }
+.pm-tl { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.6; } .pm-tl:last-child { border-bottom: 0; }
+.pm-tl button { flex: none; border: 0; background: var(--chip); color: var(--accent); font-weight: 700; font-size: 12px; border-radius: 6px; padding: 1px 6px; font-family: var(--font-num); }
+.pm-tl mark { background: #fdc805; color: #031147; border-radius: 3px; } .pm-tcount { font-size: 12px; color: var(--sub); margin: 0 2px 6px; }
 .pm-memo { font-size: 14px; line-height: 1.7; } .pm-memo h4 { margin: 12px 0 4px; font-size: 14px; color: var(--head); } .pm-memo p { margin: 4px 0; } .pm-memo .li { padding-left: 1em; text-indent: -1em; } .pm-memo .li::before { content: '・'; }
 </style>
 </head>

@@ -1,6 +1,7 @@
 // 過去の商談（2026-12-07 SHUHEY「Sales GO! の中で過去の商談動画を見られるように」）
 // 結果が決まった面談（成約／失注／キャンセル等）の一覧と学びメモを、営業メンバー全員が見られる。資料タブのいちばん上から開く。
-// 受け口の past_meetings（id なし＝一覧・id あり＝学びメモ付きの1件）を読むだけ。動画の再生は第2段（Dropbox の4時間リンク）で足す。
+// 受け口の past_meetings（id なし＝一覧・id あり＝学びメモ・動画と文字起こしの4時間リンク付きの1件）を読むだけ。
+// 動画は Dropbox の4時間リンクを <video> でそのまま再生（Sales GO! を通らない）。ダウンロードのボタンは出さない。
 // index.html の api・openSheet・esc・toast・errMsg・D・DEMO を使う。公開リポジトリなので、お客様の名前・データ・秘密の値はここに書かない（見本は架空）。
 (function () {
   'use strict';
@@ -75,12 +76,50 @@
     const m = S.cur = j.meeting;
     let h = top('🎬 ' + esc(m.name)) + '<button type="button" class="pm-back" data-pm-back>‹ 一覧へ</button>';
     h += '<div class="pm-head"><span class="pm-res ' + resCls(m.result) + '">' + esc(m.result) + '</span>' + ymd(m.date) + '・担当 ' + esc(m.member) + '・' + esc(m.cat) + (m.plan ? '・' + esc(m.plan) : '') + '</div>';
-    h += '<div class="pm-video">' + (m.video ? '🎬 動画はもうすぐ、ここで再生できるようになります（準備中）' : 'この面談は録画がありません') + '</div>';
+    if (m.video_url) h += '<video class="pm-player" id="pmVideo" controls playsinline preload="metadata" controlslist="nodownload" disablepictureinpicture oncontextmenu="return false" src="' + esc(m.video_url) + '"></video>' +
+      '<div class="note">動画は ' + (m.video_mb ? '約' + (m.video_mb >= 1000 ? (m.video_mb / 1000).toFixed(1) + 'GB' : m.video_mb + 'MB') : '') + '。Wi-Fi で見るのがおすすめです。</div>';
+    else h += '<div class="pm-video">' + (m.video ? 'いまは動画を開けません。少し時間をおいて開き直してください' : 'この面談は録画がありません') + '</div>';
+    if (m.trans_url) h += '<div class="sec-h"><h2>💬 文字起こし</h2></div><div id="pmTrans"><button type="button" class="go second" data-pm-trans>文字起こしを開く（話した言葉で探せます）</button></div>';
     h += '<div class="sec-h"><h2>📝 学びメモ</h2></div>';
     h += m.memo ? '<div class="pm-memo">' + md(m.memo) + '</div>' :
       '<div class="empty">' + (m.member === 'SHUHEY' ? '社長の面談の学びメモは準備中です。' : 'この面談は学びメモがありません。') + '</div>';
-    if (m.trans) h += '<div class="note">💬 文字起こしも、動画と一緒に見られるようになります（準備中）。</div>';
+    h += '<div class="note">お客様の顔と声が映る大切な記録です。社外の人に見せたり、画面を撮って送ったりしないでください。開いた記録が残ります。</div>';
     openSheet(h, 'pm');
+  }
+
+  // 文字起こし：Zoom の .vtt（時刻つき）か .txt。時刻つきの行を押すと動画がそこへ飛ぶ
+  const sec = t => { const p = String(t).split(':').map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]; };
+  const clock = n => { n = Math.floor(n); const h = Math.floor(n / 3600), m = Math.floor(n % 3600 / 60), x = n % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+  function parseTrans(t) {
+    const out = [];
+    if (/-->/.test(t)) {
+      String(t).replace(/\r/g, '').split(/\n\s*\n/).forEach(b => {
+        const m = b.match(/(\d{1,2}:\d{2}(?::\d{2})?)[.,]\d+\s*-->[^\n]*\n([\s\S]+)/);
+        if (m) out.push({ t: sec(m[1]), s: m[2].trim().replace(/\n/g, ' ') });
+      });
+    } else String(t).replace(/\r/g, '').split(/\n/).forEach(l => {
+      const m = l.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*(.*)$/);
+      if (m && m[2]) out.push({ t: sec(m[1]), s: m[2] }); else if (l.trim()) out.push({ t: null, s: l.trim() });
+    });
+    return out;
+  }
+  async function openTrans() {
+    const box = $('#pmTrans'); if (!box || !S.cur) return;
+    box.innerHTML = '<div class="note">読み込んでいます…</div>';
+    let txt = '';
+    try { const r = await fetch(S.cur.trans_url); if (!r.ok) throw new Error(r.status); txt = await r.text(); }
+    catch (e) { box.innerHTML = '<div class="box y">文字起こしを開けませんでした。少し時間をおいて開き直してください。</div>'; return; }
+    S.lines = parseTrans(txt);
+    box.innerHTML = '<div class="pm-search"><input id="pmTq" type="search" placeholder="例：ローン　家族　不安" autocomplete="off"></div><div class="pm-tcount" id="pmTc"></div><div class="pm-trans" id="pmTl"></div>';
+    drawTrans('');
+  }
+  function drawTrans(q) {
+    const l = $('#pmTl'); if (!l) return;
+    q = String(q || '').trim();
+    const hit = q ? S.lines.filter(x => x.s.indexOf(q) >= 0) : S.lines;
+    $('#pmTc').textContent = q ? '「' + q + '」が ' + hit.length + ' か所' + (hit.length ? '（押すとその場面から再生）' : '') : S.lines.length + ' 行' + (S.lines.some(x => x.t != null) ? '（時刻を押すとその場面から再生）' : '');
+    const mark = s => q ? esc(s).split(esc(q)).join('<mark>' + esc(q) + '</mark>') : esc(s);
+    l.innerHTML = hit.slice(0, 1500).map(x => '<div class="pm-tl">' + (x.t != null ? '<button type="button" data-pm-seek="' + x.t + '">' + clock(x.t) + '</button>' : '') + '<span>' + mark(x.s) + '</span></div>').join('');
   }
 
   // 学びメモ（面談分析の 1・4・5 章）を読みやすく。見出し・箇条書き・太字だけ
@@ -97,14 +136,22 @@
   document.addEventListener('click', e => {
     const t = e.target;
     if (t.closest('[data-pm-open]')) { open(); return; }
+    if (t.closest('[data-close]') || t.id === 'scrim') { const v = $('#pmVideo'); if (v) v.pause(); }   // 閉じたら止める
     const sh = t.closest('#sheet'); if (!sh || sh.dataset.kind !== 'pm') return;
     const f = t.closest('[data-pm-f]');
     if (f) { S.f[f.dataset.pmF] = f.dataset.v; S.show = 60; drawList(true); return; }
     if (t.closest('[data-pm-more]')) { S.show += 60; drawList(true); return; }
-    if (t.closest('[data-pm-back]')) { drawList(); return; }
+    if (t.closest('[data-pm-back]')) { const v = $('#pmVideo'); if (v) v.pause(); drawList(); return; }
+    if (t.closest('[data-pm-trans]')) { openTrans(); return; }
+    const sk = t.closest('[data-pm-seek]');
+    if (sk) { const v = $('#pmVideo'); if (v) { v.currentTime = Number(sk.dataset.pmSeek); v.play().catch(() => {}); v.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
     const c = t.closest('[data-pm-id]'); if (c) detail(c.dataset.pmId);
   });
   let qt;
+  let tt;
+  document.addEventListener('input', e => {
+    if (e.target.id === 'pmTq') { clearTimeout(tt); tt = setTimeout(() => drawTrans(e.target.value), 200); }
+  });
   document.addEventListener('input', e => {
     if (e.target.id !== 'pmQ') return;
     clearTimeout(qt);
@@ -123,8 +170,9 @@
     { id: 'd4', date: '2026-11-11', member: 'YUSUKE', cat: '広告経由', result: 'クーオフ', plan: 'キャリア', name: '見本 じろう', video: true, video_mb: 290, trans: true, has_memo: false }
   ];
   const DEMO_MEMO = '## 1. 結論\n- **成約**。決め手は「1年後の働き方」が具体的に描けたこと\n## 4. 結果の見立てと根拠\n- 費用の不安は、分割の例を先に見せて解消\n## 5. 担当者の進め方\n- 良かった点：最初の10分を聞く時間にあてた\n- 次に良くなる点：家族への説明の材料を最後に渡す';
+  const DEMO_VTT = 'data:text/plain;charset=utf-8,' + encodeURIComponent('WEBVTT\n\n1\n00:00:05.000 --> 00:00:09.000\n担当: 今日はよろしくお願いします\n\n2\n00:01:12.000 --> 00:01:18.000\nお客様: 費用とローンのことが一番不安です\n\n3\n00:12:40.000 --> 00:12:47.000\n担当: 家族に相談するときの材料もお渡ししますね\n');
   function demo(b) {
-    if (b && b.id) { const m = DEMO_LIST.find(x => x.id === b.id); return Promise.resolve(m ? { ok: true, meeting: Object.assign({}, m, { memo: m.has_memo ? DEMO_MEMO : '' }) } : { ok: false, error: 'state' }); }
+    if (b && b.id) { const m = DEMO_LIST.find(x => x.id === b.id); return Promise.resolve(m ? { ok: true, meeting: Object.assign({}, m, { memo: m.has_memo ? DEMO_MEMO : '', video_url: '', trans_url: m.trans ? DEMO_VTT : '' }) } : { ok: false, error: 'state' }); }
     return Promise.resolve({ ok: true, updated: '2026-12-07 03:30', meetings: DEMO_LIST });
   }
 
