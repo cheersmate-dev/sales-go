@@ -8,12 +8,15 @@
   // 2026-12-07 SHUHEY「動画っていうタブを作って…カレンダーからも、一覧からも、成約者からも、担当者からでも見れる」→ 下のタブ「動画」に4つの見方
   const S = { list: null, updated: '', err: '', loading: false, view: 'list', f: { res: '', cat: '', who: '', q: '' }, show: 60, cur: null, ym: '', day: '' };
   const VIEWS = [['list', '一覧'], ['cal', 'カレンダー'], ['won', '成約者'], ['who', '担当者']];
-  const RES = [['', '結果：すべて'], ['成約', '成約'], ['失注', '失注'], ['他', 'キャンセル・その他']];
+  const RES = [['', '結果：すべて'], ['成約', '成約'], ['失注', '失注'], ['他', 'キャンセル・その他'], ['未', '未確定']];
+  // 結果が決まっていない面談（顧客マスターが空・保留・未実施・マスターに無い）も出す（2026-12-07 社長指示）
+  const FINAL = new Set(['成約', '失注', 'キャンセル', 'クーオフ', '対象外', '中途解約', '強制退会']);
+  const isPend = r => !FINAL.has(r);
   const CAT = [['', '経路：すべて'], ['広告経由', '広告経由'], ['旅キャリ', '旅キャリ']];
   const me = () => { try { return String((D && D.user && (D.user.member || D.user.name)) || '').toUpperCase(); } catch (e) { return ''; } };
   const top = t => '<div class="sh-top"><h3>' + t + '</h3><button class="x" type="button" data-close>閉じる</button></div>';
   const ymd = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[1] + '/' + Number(m[2]) + '/' + Number(m[3]) : esc(s); };
-  const resCls = r => r === '成約' ? 'ok' : r === '失注' ? 'ng' : 'etc';
+  const resCls = r => r === '成約' ? 'ok' : r === '失注' ? 'ng' : isPend(r) ? 'pend' : 'etc';
   const box = () => document.getElementById('v-video');
 
   function entry() { return ''; }   // 資料タブの入口は「動画」タブに移した（呼ばれても何も出さない）
@@ -43,7 +46,7 @@
 
   function pass(m, skip) {
     const f = S.f;
-    if (skip !== 'res' && (f.res === '他' ? (m.result === '成約' || m.result === '失注') : (f.res && m.result !== f.res))) return false;
+    if (skip !== 'res' && (f.res === '他' ? (m.result === '成約' || m.result === '失注' || isPend(m.result)) : f.res === '未' ? !isPend(m.result) : (f.res && m.result !== f.res))) return false;
     if (f.cat && m.cat !== f.cat) return false;
     if (skip !== 'who' && (f.who === '@others' ? m.member === me() : (f.who && m.member !== f.who))) return false;
     if (f.q) { const q = f.q.replace(/\s/g, ''); if ((m.name + m.plan + m.member).replace(/\s/g, '').indexOf(q) < 0) return false; }
@@ -75,7 +78,7 @@
     else if (S.view === 'won') h += drawWon(all);
     else if (S.view === 'who') h += drawWho(all);
     else { const rows = all.filter(m => pass(m)); h += '<div class="pm-count">' + rows.length + '件' + (rows.length !== all.length ? '（全' + all.length + '件）' : '') + '</div>' + (rows.length ? rows.slice(0, S.show).map(card).join('') + more(rows.length) : empty(all.length)); }
-    h += '<div class="note">結果が決まった面談だけが出ます（毎晩更新' + (S.updated ? '・' + esc(S.updated) : '') + '）。お客様の顔と声が映る大切な記録です。社外の人に見せたり、画面を撮って送ったりしないでください。</div>';
+    h += '<div class="note">録画のある面談がすべて出ます（結果がまだの面談は「未確定」・毎晩更新' + (S.updated ? '・' + esc(S.updated) : '') + '）。お客様の顔と声が映る大切な記録です。社外の人に見せたり、画面を撮って送ったりしないでください。</div>';
     el.innerHTML = h;
   }
 
@@ -97,7 +100,7 @@
         xs.slice(0, 3).map(m => '<em class="' + resCls(m.result) + '"></em>').join('') + '</span>' + (xs.length > 1 ? '<small>' + xs.length + '</small>' : '') + '</button>'
         : '<span class="d"><i>' + d + '</i></span>';
     }
-    h += '</div><div class="pm-legend"><span><em class="ok"></em>成約</span><span><em class="ng"></em>失注</span><span><em class="etc"></em>キャンセル・その他</span></div>';
+    h += '</div><div class="pm-legend"><span><em class="ok"></em>成約</span><span><em class="ng"></em>失注</span><span><em class="etc"></em>キャンセル・その他</span><span><em class="pend"></em>未確定</span></div>';
     if (S.day && S.day.slice(0, 7) === S.ym) {
       const xs = rows.filter(m => String(m.date).slice(0, 10) === S.day);
       h += '<div class="sec-h"><h2>' + ymd(S.day) + '</h2><span class="hint">' + xs.length + '件</span></div>' + (xs.length ? xs.map(card).join('') : empty(1));
@@ -120,7 +123,7 @@
   function drawWho(all) {
     const rows = all.filter(m => pass(m, 'who'));
     const g = {};
-    rows.forEach(m => { const x = g[m.member] = g[m.member] || { n: 0, ok: 0, ng: 0 }; x.n++; if (m.result === '成約') x.ok++; else if (m.result === '失注') x.ng++; });
+    rows.forEach(m => { const x = g[m.member] = g[m.member] || { n: 0, ok: 0, ng: 0, pd: 0 }; x.n++; if (m.result === '成約') x.ok++; else if (m.result === '失注') x.ng++; else if (isPend(m.result)) x.pd++; });
     const keys = Object.keys(g).sort((a, b) => g[b].n - g[a].n);
     if (!keys.length) return empty(all.length);
     return '<div class="pm-who">' + keys.map(k => { const x = g[k], r = x.ok + x.ng ? Math.round(x.ok * 100 / (x.ok + x.ng)) : 0;
@@ -292,7 +295,8 @@
     { id: 'd2', date: '2026-11-28', member: 'SHUHEY', cat: '広告経由', result: '失注', plan: '英語', name: '見本 たろう', video: true, video_mb: 820, trans: false, has_memo: false },
     { id: 'd3', date: '2026-11-20', member: 'HIROE', cat: '旅キャリ', result: '成約', plan: '貿易', name: '見本 さくら', video: true, video_mb: 350, trans: true, has_memo: true },
     { id: 'd8', date: '2026-11-14', member: 'KAZUKI', cat: '広告経由', result: '失注', plan: '', name: '見本 けん', video: true, video_mb: 420, trans: true, has_memo: true },
-    { id: 'd4', date: '2026-11-11', member: 'YUSUKE', cat: '広告経由', result: 'クーオフ', plan: 'キャリア', name: '見本 じろう', video: true, video_mb: 290, trans: true, has_memo: false }
+    { id: 'd4', date: '2026-11-11', member: 'YUSUKE', cat: '広告経由', result: 'クーオフ', plan: 'キャリア', name: '見本 じろう', video: true, video_mb: 290, trans: true, has_memo: false },
+    { id: 'd9', date: '2026-11-08', member: 'YUSUKE', cat: '旅キャリ', result: 'マスター外', plan: '', name: '見本 みさき', video: true, video_mb: 310, trans: true, has_memo: true }
   ];
   const DEMO_VIDEO = () => new URLSearchParams(location.search).get('pmvideo') || '';   // 見本で動画を試すとき ?pmvideo=…（ふだんは空）
   const DEMO_CH = [
