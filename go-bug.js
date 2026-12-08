@@ -41,7 +41,7 @@
   const vidText = urls => urls.length ? "\n\n🎥 動画のURL\n" + urls.map(u => `・${vidSvc(u)}：${u}`).join("\n") : "";
   const lenAll = d => (d.text || "").trim().length + vidText(vids(d.vid).urls).length;
   const vidSt = v => v.bad ? `<p class="gb-vbad" role="alert">URLの形になっていません。https:// から始まるURLを貼ってください</p>`
-    : v.urls.length ? `<p class="gb-hint gb-vok">✓ ${v.urls.map(u => esc(vidSvc(u))).join("・")}の動画${v.urls.length > 1 ? v.urls.length + "本" : ""}をいっしょに送ります${v.more ? `（${VID_MAX}本まで）` : ""}</p>` : "";
+    : v.urls.length ? `<p class="gb-hint gb-vok">✓ 動画のURLを${v.urls.length}本、いっしょに送ります（${v.urls.map(u => esc(vidSvc(u))).join("・")}）${v.more ? `。${VID_MAX}本までなので4本目からは送りません` : ""}</p>` : "";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const svg = (d, cls) => `<svg class="${cls || ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICO = {cam: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", send: "M22 2 11 13M22 2l-7 20-4-9-9-4z", x: "M6 6l12 12M18 6 6 18", check: "M5 12.5l4.5 4.5L19 7", chev: "M9 6l6 6-6 6"};
