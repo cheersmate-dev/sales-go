@@ -19,14 +19,16 @@
    動画のURL（2026-12-08 GO!シリーズ全体-014）：スクショの下に「動画のURL」欄（任意・3本まで・Loom・Dropbox・Googleドライブ・YouTube など）。
      送るときは本文の最後に「🎥 動画のURL」として足す（受け口を変えなくても台帳とChatworkに届く）＋ videos でも渡す。文字数（2000字）は本文＋URLで数える。
      URLの形でないものが入っているあいだは送れない。下書きにも残す
+   良かった点（2026-12-08 同-014）：種類に good。本文の先頭に「👍 良かった点」を付ける（受け口が good を知らない版でも「その他」で届いて分かる）
    ほかから開く：GoBug.open("bug")／Bot の中に置く1行：GoBug.row()（押すと開く・data-gobug） */
 (function () {
   "use strict";
   const C = Object.assign({app: "GO!", endpoint: "", fab: true, bottom: "calc(84px + env(safe-area-inset-bottom,0px))", screens: [], demo: false}, window.GO_BUG || {});
   const MAX = 2000, KEY = "go-bug-draft:" + C.app;
   const KINDS = [["bug", "不具合", "動かない・おかしい", "M12 3 2 20h20L12 3zM12 10v4M12 17.2v.1"], ["idea", "要望", "こうしてほしい", "M12 2v4M4.9 4.9l2.8 2.8M2 12h4M19.1 4.9l-2.8 2.8M22 12h-4M9 18h6M10 21h4M12 7a5 5 0 0 0-3 9h6a5 5 0 0 0-3-9z"],
+    ["good", "良かった点", "うれしい・助かった", "M7 10v11H3V10zM7 10l4-8a2.5 2.5 0 0 1 3 3l-1 4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 17.6 21H7"],
     ["ask", "質問・相談", "聞きたいこと", "M4 5h16v11H10l-5 4v-4H4z"], ["other", "その他", "なんでも", "M6 3h9l4 4v14H6zM9 12h7M9 16h5"]];
-  const PH = {bug: "何をしたら、どうなったか\n例：「面談」のタブを押すと、白い画面のまま動かない",
+  const PH = {good: "使ってみて良かったこと・うれしかったこと・助かったこと\n例：今日の面談が一目で分かるので、準備が早くなった", bug: "何をしたら、どうなったか\n例：「面談」のタブを押すと、白い画面のまま動かない",
     idea: "あったらうれしいこと・直してほしいところ\n例：先週の記録も並べて見たい", ask: "使い方など、聞きたいこと", other: "運営に伝えたいこと"};
   const VID_MAX = 3, VID_RE = /https?:\/\/[^\s<>"'「」『』（）()、，,]+/g;
   // 動画のURLの欄を読む：{urls（3本まで）, bad（何か書いてあるのにURLが無い）, more（4本以上あった）}
@@ -39,9 +41,9 @@
     return /loom\.com$/.test(h) ? "Loom" : /dropbox(usercontent)?\.com$|db\.tt$/.test(h) ? "Dropbox" : /(drive|docs)\.google\.com$/.test(h) ? "Googleドライブ" : /youtu\.be$|youtube\.com$/.test(h) ? "YouTube"
       : /icloud\.com$/.test(h) ? "iCloud" : /vimeo\.com$/.test(h) ? "Vimeo" : /1drv\.ms$|onedrive\.live\.com$|sharepoint\.com$/.test(h) ? "OneDrive" : /photos\.app\.goo\.gl$|photos\.google\.com$/.test(h) ? "Googleフォト" : "動画"; };
   const vidText = urls => urls.length ? "\n\n🎥 動画のURL\n" + urls.map(u => `・${vidSvc(u)}：${u}`).join("\n") : "";
-  const lenAll = d => (d.text || "").trim().length + vidText(vids(d.vid).urls).length;
+  const lenAll = d => (d.kind === "good" ? 7 : 0) + (d.text || "").trim().length + vidText(vids(d.vid).urls).length;
   const vidSt = v => v.bad ? `<p class="gb-vbad" role="alert">URLの形になっていません。https:// から始まるURLを貼ってください</p>`
-    : v.urls.length ? `<p class="gb-hint gb-vok">✓ ${v.urls.map(u => esc(vidSvc(u))).join("・")}の動画${v.urls.length > 1 ? v.urls.length + "本" : ""}をいっしょに送ります${v.more ? `（${VID_MAX}本まで）` : ""}</p>` : "";
+    : v.urls.length ? `<p class="gb-hint gb-vok">✓ 動画のURLを${v.urls.length}本、いっしょに送ります（${v.urls.map(u => esc(vidSvc(u))).join("・")}）${v.more ? `。${VID_MAX}本までなので4本目からは送りません` : ""}</p>` : "";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const svg = (d, cls) => `<svg class="${cls || ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICO = {cam: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", send: "M22 2 11 13M22 2l-7 20-4-9-9-4z", x: "M6 6l12 12M18 6 6 18", check: "M5 12.5l4.5 4.5L19 7", chev: "M9 6l6 6-6 6"};
@@ -108,7 +110,7 @@
   .gb-body{padding:16px 20px 4px}
   .gb-k{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}.gb-k:first-child{margin-top:0}
   .gb-opt{margin-left:6px;font-size:11px;font-weight:400;color:var(--gb-sub)}.gb-req{margin-left:6px;font-size:10px;background:var(--gb-gold);color:var(--gb-accent);padding:2px 6px;border-radius:99px;vertical-align:1px}
-  .gb-kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;border:0;padding:0;margin:0}
+  .gb-kinds{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;border:0;padding:0;margin:0}
   .gb-kind span{display:flex;flex-direction:column;align-items:center}.gb-kind{border:1.5px solid var(--gb-line);background:var(--gb-card);color:var(--gb-ink);border-radius:14px;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;font:inherit}
   .gb-kind svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .gb-kind b{font-size:13px}.gb-kind small{font-size:10px;color:var(--gb-sub);line-height:1.3;text-align:center}
@@ -144,7 +146,7 @@
   .gb-add svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
   .gb-add input{display:none}
   body.gb-on{overflow:hidden}
-  @media (max-width:480px){.gb-kinds{grid-template-columns:repeat(2,1fr)}.gb-kind{flex-direction:row;justify-content:flex-start;gap:8px;padding:10px 12px;text-align:left}
+  @media (max-width:480px){.gb-kinds{grid-template-columns:repeat(2,1fr)}.gb-kind:last-child:nth-child(odd){grid-column:1/-1}.gb-kind{flex-direction:row;justify-content:flex-start;gap:8px;padding:10px 12px;text-align:left}
     .gb-kind b{font-size:14px}.gb-kind small{display:block;text-align:left}.gb-kind span{display:flex;flex-direction:column;align-items:flex-start;min-width:0}}
   @media (min-width:900px){.gb-sheet{align-items:center}.gb-in{border-radius:22px;max-height:86vh;transform:translateY(16px) scale(.98)}.gb-hero{border-radius:22px 22px 0 0}
     .gb-fab{bottom:24px!important;right:24px}}
@@ -182,7 +184,7 @@
 
   const draft = () => { try { const d = JSON.parse(store(KEY) || "null"); return d && typeof d === "object" ? d : null; } catch (e) { return null; } };
   const save = d => store(KEY, d && (d.text || "").trim() ? JSON.stringify(d) : null);
-  const kindName = k => (KINDS.find(x => x[0] === k) || KINDS[3])[1];
+  const kindName = k => (KINDS.find(x => x[0] === k) || KINDS.find(x => x[0] === "other"))[1];
 
   function open(kind) {
     const d = draft();
@@ -208,11 +210,11 @@
     const el = document.getElementById("gbSheet"); if (!el) return;
     const box = el.querySelector(".gb-in"), d = S.d;
     const head = `<header class="gb-hero"><div><span class="gb-eye">${esc(C.app)} サポート</span><h3 id="gbH">${S.sent ? "届きました" : "不具合・要望を送る"}</h3>
-      <p>${S.sent ? "運営チームに、そのまま届いています" : "書いた文章は、そのまま運営チームに届きます"}</p></div>
+      <p>${S.sent ? "運営チームに、そのまま届いています" : "動かない・こうしてほしい・良かった、どれもそのまま運営チームに届きます"}</p></div>
       <button type="button" class="gb-x" data-gbclose aria-label="閉じる">${svg(ICO.x)}</button></header>`;
     if (S.sent) {
       box.innerHTML = `${head}<div class="gb-done" role="status"><span class="gb-check">${svg(ICO.check)}</span><b>ありがとうございます！</b>
-        <p>${demo() ? "見本なので、実際にはどこにも送っていません。" : "運営が読んで、直したらアプリに反映します。<br>必要なときは、こちらから連絡します。"}</p>
+        <p>${demo() ? "見本なので、実際にはどこにも送っていません。" : S.sent.kind === "good" ? "うれしいです！良かった点は、運営みんなで読んで、これからの改善に生かします。" : "運営が読んで、直したらアプリに反映します。<br>必要なときは、こちらから連絡します。"}</p>
         <dl class="gb-sum"><div><dt>種類</dt><dd>${esc(kindName(S.sent.kind))}</dd></div><div><dt>画面</dt><dd>${esc(S.sent.screen || "—")}</dd></div><div><dt>${S.sent.v ? "動画" : S.sent.n ? "スクショ" : "文字数"}</dt><dd>${S.sent.v ? S.sent.v + "本" : S.sent.n ? S.sent.n + "枚" : S.sent.text.length + "字"}</dd></div></dl>
         <div class="gb-acts"><button type="button" class="gb-send" data-gbclose>閉じる</button><button type="button" class="gb-more" data-gbagain>もう1件送る</button></div></div>`;
       return;
@@ -258,7 +260,7 @@
   };
   async function submit() {
     const d = S.d; if (!d || S.busy) return;
-    const vid = vids(d.vid), text = d.text.trim() + vidText(vid.urls); if (!d.text.trim() || vid.bad || text.length > MAX) return;
+    const vid = vids(d.vid), text = (d.kind === "good" ? "👍 良かった点\n" : "") + d.text.trim() + vidText(vid.urls); if (!d.text.trim() || vid.bad || text.length > MAX) return;
     S.busy = true; S.err = ""; save(d); paint();
     try {
       if (demo()) await new Promise(r => setTimeout(r, 500));
@@ -302,6 +304,6 @@
     if (ev.key === "Escape") { close(); return; }
     if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey) && ev.target && ev.target.id === "gbText" && !ev.isComposing) { ev.preventDefault(); const b = document.getElementById("gbSend"); if (b && !b.disabled) submit(); }
   });
-  const row = () => `<button type="button" class="gb-row" data-gobug=""><span class="gb-ib">${svg(ICO.send)}</span><span><b>不具合・要望を送る</b><small>動かない・こうしてほしい、を運営に文章で</small></span><em aria-hidden="true">›</em></button>`;
+  const row = () => `<button type="button" class="gb-row" data-gobug=""><span class="gb-ib">${svg(ICO.send)}</span><span><b>不具合・要望を送る</b><small>動かない・こうしてほしい・良かった点を運営に</small></span><em aria-hidden="true">›</em></button>`;
   window.GoBug = {open, close, row, config: C};
 })();
