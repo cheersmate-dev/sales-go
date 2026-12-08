@@ -159,6 +159,13 @@ details.plan p { margin: 4px 0; }
 .box { border-radius: 10px; padding: 10px 12px; font-size: 13px; }
 .box.info { background: var(--chip); color: var(--ink); }
 .box.warn { background: var(--badbg); color: var(--bad); }
+.box.rebook { margin: 12px 0; border: 1.5px solid var(--line); }
+.box.rebook .tp { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 4px; }
+.box.rebook .x { background: none; border: 0; font-size: 18px; line-height: 1; color: var(--sub); cursor: pointer; padding: 2px 6px; }
+.box.rebook a { display: block; word-break: break-all; margin: 2px 0 8px; color: inherit; font-weight: 700; }
+.box.rebook .row2 { margin: 0; }
+.cnt { font-size: 12px; color: var(--sub); text-align: right; margin-top: 4px; }
+.cnt.near { color: var(--bad); font-weight: 700; }
 .box.y { background: var(--stopbg); color: var(--ink); }
 .box.ok { background: var(--okbg); color: var(--ok); }
 .tag { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 1px 7px; line-height: 1.6; vertical-align: 1px; }
@@ -226,6 +233,20 @@ label.check input { margin-top: 5px; width: 18px; height: 18px; flex: none; }
 .badge.on { background: var(--okbg); color: var(--ok); }
 .badge.off { background: var(--stopbg); color: var(--stop); }
 .badge.warn { background: var(--badbg); color: var(--bad); }
+.badge.new { background: var(--yellow); color: #031147; font-weight: 900; }   /* 💬 新着コメント（2026-11-26 006） */
+/* ---- 面談カードのコメント（2026-11-26 006）：担当と管理者だけが見られる。新しい順 ---- */
+.cmt { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); }
+.cmt > h3 { margin: 0 0 8px; font-size: 14px; font-weight: 900; color: var(--head); display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; }
+.cmt > h3 small { font-size: 11px; font-weight: 700; color: var(--sub); }
+.cmt textarea { min-height: 72px; margin-bottom: 6px; }
+.cmt .cm-list { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.cm { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--soft); min-width: 0; }
+.cm.mine { background: var(--chip); }
+.cm.unread { border-color: var(--yellow); box-shadow: inset 3px 0 0 var(--yellow); }
+.cm-h { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); min-width: 0; flex-wrap: wrap; }
+.cm-h b { color: var(--ink); font-size: 13px; }
+.cm-h .del { margin-left: auto; border: 1px solid var(--line); background: var(--card); color: var(--bad); border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700; min-height: 32px; flex: none; }
+.cm p { margin: 4px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .actions { border-top: 1px solid var(--line); padding: 12px 14px; display: none; }
 .card.open .actions { display: block; }
 .actions h3 { font-size: 13px; margin: 0 0 6px; color: var(--sub); font-weight: 700; }
@@ -466,7 +487,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 .pm-cal .d small { position: absolute; top: 2px; right: 4px; font-size: 10px; color: var(--sub); font-family: var(--font-num); }
 .pm-cal .dots { display: flex; gap: 3px; }
 .pm-cal em, .pm-legend em { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--sub); }
-.pm-cal em.ok, .pm-legend em.ok { background: var(--accent); } .pm-cal em.ng, .pm-legend em.ng { background: #9aa3b5; } .pm-cal em.etc, .pm-legend em.etc { background: #fdc805; } .pm-cal em.pend, .pm-legend em.pend { background: transparent; border: 1px dashed #9aa3b5; box-sizing: border-box; }
+.pm-cal em.ok, .pm-legend em.ok { background: var(--accent); } .pm-cal em.ng, .pm-legend em.ng { background: #9aa3b5; } .pm-cal em.etc, .pm-legend em.etc { background: #fdc805; } .pm-cal em.pend, .pm-legend em.pend { background: transparent; border: 1px dashed #9aa3b5; box-sizing: border-box; } .pm-cal em.mid, .pm-legend em.mid { background: transparent; border: 2px solid var(--accent); box-sizing: border-box; }
 .pm-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; color: var(--sub); margin: 8px 2px 0; } .pm-legend em { margin-right: 4px; }
 .pm-grp { margin-bottom: 8px; } .pm-grp summary { display: flex; justify-content: space-between; padding: 8px 4px; font-size: 14px; cursor: pointer; list-style: none; } .pm-grp summary::-webkit-details-marker { display: none; }
 .pm-grp summary b { color: var(--head); } .pm-grp summary span { font-size: 12px; color: var(--sub); }
@@ -478,11 +499,23 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 .pm-vwrap { position: relative; }
 .pm-ov { position: absolute; left: 8px; top: 8px; max-width: calc(100% - 16px); display: flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 8px; background: rgba(3,17,71,.72); color: #fff; font-size: 12px; pointer-events: none; white-space: nowrap; overflow: hidden; }
 .pm-ov .tm { font: 700 11px var(--font-num); color: #fdc805; } .pm-ov b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; } .pm-ov small { display: none; }
-.pm-tline { position: relative; height: 22px; margin: 8px 0 2px; border-radius: 6px; background: var(--chip); overflow: visible; }
+.pm-tline { position: relative; height: 22px; margin: 14px 0 2px; border-radius: 6px; background: var(--chip); overflow: visible; }
 .pm-tline .seg { position: absolute; top: 3px; bottom: 3px; border: 0; padding: 0; border-left: 2px solid var(--card); border-radius: 3px; opacity: .55; }
 .pm-tline .seg.on { opacity: 1; } .pm-tline .seg.star::after { content: '★'; position: absolute; top: -15px; left: -4px; font-size: 11px; color: #e0a800; }
 .pm-tline .pm-head-pos { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1px; border-radius: 2px; background: #e5484d; left: 0; pointer-events: none; z-index: 2; }
 .k0 { background: #9aa3b5; } .k1 { background: #7cc4fa; } .k2 { background: #3b82f6; } .k3 { background: #22a06b; } .k4 { background: #0ea5a4; } .k5 { background: #f59e0b; } .k6 { background: #e5484d; } .k7 { background: #8b5cf6; }
+.pm-rv { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
+.pm-rv-why, .pm-rv-need { padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.pm-rv-why.ok { border-left: 4px solid var(--accent); } .pm-rv-why.ng { border-left: 4px solid #e5484d; } .pm-rv-need { border-left: 4px solid #fdc805; }
+.pm-rv b { display: block; font-size: 12.5px; color: var(--sub); } .pm-rv p { margin: 3px 0 0; font-size: 14.5px; line-height: 1.65; color: var(--head); font-weight: 600; }
+.pm-pts { display: flex; flex-direction: column; gap: 6px; }
+.pm-pt { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.pm-pt .tm { flex: none; min-width: 52px; text-align: center; font: 700 12px/22px var(--font-num); border-radius: 6px; background: var(--chip); color: var(--accent); }
+.pm-pt .tx b { display: block; font-size: 14px; color: var(--head); } .pm-pt .tx small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.55; color: var(--sub); }
+.pm-pt em { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 999px; margin-right: 6px; vertical-align: 1px; color: #fff; }
+.pm-pt.good em { background: #1f9d55; } .pm-pt.fix em { background: #e5484d; } .pm-pt.need em { background: #fdc805; color: #031147; }
+.pm-tline .pin { position: absolute; top: -9px; width: 10px; height: 10px; margin-left: -5px; padding: 0; border: 2px solid var(--card); border-radius: 50%; z-index: 3; }
+.pm-tline .pin.good { background: #1f9d55; } .pm-tline .pin.fix { background: #e5484d; } .pm-tline .pin.need { background: #fdc805; }
 .pm-chs { display: flex; flex-direction: column; gap: 6px; }
 .pm-ch { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 .pm-ch.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
@@ -492,13 +525,22 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 .pm-ch em.st { background: #fdc805; color: #031147; }
 .pm-entry { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; width: 100%; text-align: left; margin: 6px 0 4px; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--accent); background: var(--card); color: var(--ink); }
 .pm-entry b { font-size: 16px; color: var(--head); } .pm-entry span { grid-column: 1; font-size: 12px; color: var(--sub); } .pm-entry i { grid-column: 2; grid-row: 1 / 3; font-style: normal; font-size: 22px; color: var(--accent); }
+.pm-sels { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 8px; margin: 0 0 10px; }
+.pm-sel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); font-weight: 700; }
+.pm-sel span { flex: none; }
+.pm-sel select { flex: 1; min-width: 0; font-size: 15px; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 .pm-search input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); margin-bottom: 8px; }
 .pm-count { font-size: 12px; color: var(--sub); margin: 2px 2px 6px; }
 .pm-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 11px 12px; margin-bottom: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 .pm-l { min-width: 0; } .pm-l b { display: block; font-size: 15px; } .pm-l small { display: block; font-size: 12px; color: var(--sub); margin-top: 2px; }
 .pm-r { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; } .pm-ic { font-size: 13px; letter-spacing: 2px; }
 .pm-res { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--chip); color: var(--ink); white-space: nowrap; }
-.pm-res.ok { background: var(--accent); color: var(--accent-ink); } .pm-res.ng { background: var(--line); } .pm-res.pend { background: transparent; border: 1px dashed #9aa3b5; padding: 1px 8px; }
+.pm-res.ok { background: var(--accent); color: var(--accent-ink); } .pm-res.ng { background: var(--line); } .pm-res.pend { background: transparent; border: 1px dashed #9aa3b5; padding: 1px 8px; } .pm-res.mid { background: transparent; border: 1px solid var(--accent); padding: 1px 8px; }
+.pm-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 10px; font-size: 12px; color: var(--sub, #6b7280); }
+.pm-flow span { display: inline-flex; flex-direction: column; padding: 4px 10px; border-radius: 10px; background: var(--chip); line-height: 1.35; }
+.pm-flow span b { font-size: 13px; color: var(--ink); }
+.pm-flow span.ok b { color: var(--ok, #15803d); } .pm-flow span.x { background: var(--badbg); } .pm-flow span.x b { color: var(--bad); }
+.pm-flow span.wait { background: transparent; border: 1px dashed #9aa3b5; } .pm-flow i { font-style: normal; color: #9aa3b5; }
 .pm-back { border: 0; background: none; color: var(--accent); font-weight: 700; font-size: 14px; padding: 4px 0 8px; }
 .pm-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--sub); margin-bottom: 10px; }
 .pm-video { display: flex; align-items: center; justify-content: center; text-align: center; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--chip); color: var(--sub); font-size: 13px; padding: 12px; }
@@ -541,7 +583,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 <nav class="tabbar" aria-label="画面の切り替え">
   <div class="tabbar-in">
     <button class="tab" type="button" data-tab="today" aria-selected="true">今日<span class="badge" data-badge="today" hidden></span></button>
-    <button class="tab" type="button" data-tab="meet" aria-selected="false">面談</button>
+    <button class="tab" type="button" data-tab="meet" aria-selected="false">面談<span class="badge" data-badge="meet" hidden></span></button>
     <button class="tab" type="button" data-tab="line" aria-selected="false" hidden>LINE<span class="badge" hidden></span></button>
     <button class="tab" type="button" data-tab="report" aria-selected="false">報告<span class="badge" data-badge="report" hidden></span></button>
     <button class="tab" type="button" data-tab="num" aria-selected="false">数字</button>
@@ -781,6 +823,7 @@ function render() {
   const need = rowsVis().filter(r => r.report === 'needed').length;
   const today = rowsVis().filter(r => String(r.start).slice(0, 10) === D.today && r.past !== '1').length;
   setBadge('report', need); setBadge('today', today);
+  setBadge('meet', rowsVis().concat(teamRows()).reduce((n, r) => n + (+r.comments_unread || 0), 0));   // 自分以外からの未読コメント（2026-11-26 006）
   if (window.scrollY !== sy) window.scrollTo(0, sy);
 }
 function setBadge(k, n) { const b = $('[data-badge="' + k + '"]'); b.hidden = !n; b.textContent = n; }
@@ -805,8 +848,9 @@ function renderToday() {
   const todo = (D.todo || []).filter(t => !FM || !t.applicant_id || (meetingById(t.applicant_id) || {}).member === FM);
   const name = D.view || (D.user && D.user.name) || '';   // 管理者が担当者の画面を見ているときはその人の名前
   let h = '<div class="hero"><h2>' + greet() + '、' + esc(name) + 'さん</h2><div class="d">' + esc(md(D.today)) + '</div>' +
-    '<div class="nums"><div><small>今日の面談</small><b>' + tRows.length + '</b><span>件</span></div><div><small>明日の面談</small><b>' + mRows.length + '</b><span>件</span></div>' +
+    '<div class="nums"><div><small>今日の面談</small><b>' + tRows.filter(r => r.past !== '1').length + '</b><span>件</span></div><div><small>明日の面談</small><b>' + mRows.length + '</b><span>件</span></div>' +
     '<div><small>報告がまだ</small><b>' + need.length + '</b><span>件</span></div></div></div>';
+  h += rebookHtml();   // 日程の取り直しの予約URL（1時間・いちばん上に）
   if (window.LG) h += LG.todayBand();   // LINEの返事まち・きょうの1件だけ・LINEからの依頼（Sales GO!-007）
   h += reassignHtml();   // 振り替えのお願い・判断待ち（2026-11-26）
   h += '<div class="sec-h"><h2>今日の面談</h2><span class="hint">押すと面談の操作へ</span></div>' +
@@ -860,15 +904,18 @@ async function sendReassign(id, what) {
 function renderMeet() {
   if (FOCUS) { renderFocus(); return; }
   const all = rowsVis();
-  const cnt = p => all.filter(r => !p || r.project === p).length;
+  const left = r => r.past !== '1';   // 上の数字は残っている面談だけ（終わった・キャンセルは数えない・Sales GO!-035）
+  const cnt = p => all.filter(r => left(r) && (!p || r.project === p)).length;
   let h = '<div class="chips">' + [['', 'すべて'], ['広告', '広告'], ['旅キャリ', '旅キャリ']].map(([k, l]) =>
     '<button type="button" data-fp="' + k + '" class="' + (FP === k ? 'on' : '') + '">' + l + '<span class="n">' + cnt(k) + '</span></button>').join('') + '</div>';
   if (isAdmin()) {
     const ms = D.members || [];
     h += '<div class="chips">' + ['', ...ms].map(k => '<button type="button" data-fm="' + esc(k) + '" class="' + (FM === k ? 'on' : '') + '">' + (k ? esc(k) : '全員') +
-      '<span class="n">' + rowsAll().filter(r => !k || r.member === k).length + '</span></button>').join('') + '</div>';
+      '<span class="n">' + rowsAll().filter(r => left(r) && (!k || r.member === k)).length + '</span></button>').join('') + '</div>';
   }
+  h += rebookHtml();   // 日程の取り直しの予約URL（1時間）
   h += '<button type="button" class="rules-link" data-rules>📘 日程のルールと使い方を見る ›</button>';
+  h += teamHtml();
   const xw = WATCH._ext;
   h += '<div style="margin:2px 0 12px"><button class="go second" type="button" id="addExt"' + (xw && xw.cls === 'wait' ? ' disabled' : '') + '>＋ UTAGEに無い予約を登録</button>' +
     '<div class="note">LINE などで日程を決めて、UTAGE に予約が入っていない人を一覧・カレンダー・顧客マスターに載せます。</div>' +
@@ -890,12 +937,25 @@ function renderMeet() {
   if (hist.length) h += '<details class="more"><summary>最近の依頼 ' + hist.length + '件</summary>' + hist.map(histRow).join('') + '</details>';
   $('#v-meet').innerHTML = h;
 }
+// ほかの担当の面談のコメント（Sales GO!-037・SHUHEY 11/27「営業担当どうしでも全員のコメントを見て書ける」）。開いたら既読にする
+function teamHtml() {
+  const t = teamRows(); if (!t.length) return '';
+  const un = t.reduce((n, r) => n + (+r.comments_unread || 0), 0);
+  return '<details class="more team-cmt"' + (TEAM_OPEN ? ' open' : '') + '><summary>💬 ほかの担当の面談のコメント ' + t.length + '件' + (un ? '<span class="badge new" style="margin-left:6px">新着 ' + un + '</span>' : '') + '</summary>' +
+    t.map(r => '<div class="card open" data-tc="' + esc(r.applicant_id) + '"><div class="row" style="cursor:default"><div class="tp"><span class="nm">' + custName(r) + '</span><span class="when">' + esc(mdt(r.start)) + '</span></div>' +
+      '<div class="sub">担当 ' + esc(honor(r.member) || '未確認') + '・' + esc(r.project || '') + '</div></div><div class="actions" style="display:block">' + cmtHtml(r) + '</div></div>').join('') + '</details>';
+}
+let TEAM_OPEN = false;
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!d.classList || !d.classList.contains('team-cmt')) return;
+  TEAM_OPEN = d.open; if (d.open) teamRows().forEach(r => cmtOpened(r.applicant_id));
+}, true);
 // その人の面談カードだけ（Sales GO!-012・2026-11-29 SHUHEY「LINEから面談の一覧に飛んで探すのがめんどくさい」）。
 // 担当・案件の絞り込みや「終わった面談」の折りたたみに関係なく、押した人のカードを開いた形で上に出す
 function renderFocus() {
   const r = meetingById(FOCUS);
   const back = FOCUS_FROM === 'line' ? 'LINE のトークにもどる' : FOCUS_FROM === 'today' ? '今日にもどる' : 'もどる';
-  let h = '<div class="focus-bar"><button type="button" class="focus-back" data-focus-back="1"><span aria-hidden="true">‹</span> ' + back + '</button></div>';
+  let h = '<div class="focus-bar"><button type="button" class="focus-back" data-focus-back="1"><span aria-hidden="true">‹</span> ' + back + '</button></div>' + rebookHtml();
   if (r) {
     h += '<div class="focus-h"><span class="ic" aria-hidden="true">📋</span><b>' + custName(r) + ' の面談カード</b>' + tagOf(r) + '</div>' + card(r) +
       '<div class="note">日程の変更・キャンセル・担当の変更・報告は、このカードからそのままできます。</div>';
@@ -974,12 +1034,48 @@ function hearingPane(r) {
   if (st === 'yet') {
     const k = r.hearing_kind, left = r.hearing_until ? leftText(r.hearing_until) : '';
     const due = (k === 'first' || k === 'final') && r.hearing_until ? '期限 ' + mdt(r.hearing_until) + (left ? '・' + left : '') + (k === 'final' ? '（延長済み・最終）' : '') : k === 'none' ? '直前の予約のため期限はありません' : '';
-    return '<div class="box y">まだ提出されていません' + (due ? '（' + esc(due) + '）' : '') + '。届いたらここに出ます。</div>';
+    return '<div class="box y">まだ提出されていません' + (due ? '（' + esc(due) + '）' : '') + '。届いたらここに出ます。</div>' + hearingRemindBtn(r);
   }
   let h = '<div class="glance">' + (x.glance || []).map(g => '<div><small>' + esc(g.k) + '</small><b>' + esc(g.v || '未回答') + '</b></div>').join('') + '</div>';
   h += '<div class="worry"><small>一番の悩み</small><p>' + esc(x.worry || '未回答') + '</p></div>';
   h += '<dl class="qa">' + (x.items || []).map(q => '<dt title="' + esc(q.full || q.q) + '">' + esc(q.q) + '</dt><dd' + (q.a ? '' : ' class="none"') + '>' + esc(q.a || '未回答') + '</dd>').join('') + '</dl>';
   return h + '<div class="note">提出 ' + esc(x.at || '—') + '</div>';
+}
+// ヒアリングのリマインド（Sales GO!-038・2026-12-08）：未提出の広告のお客様へ、担当の名前とアイコンで短い一言＋ヒアリングシートのリンクをLINEで送る。
+// 受け口の SGO_FEATURES の hearing が on のときだけ出す。送る前の正式な確認（自動の督促と3時間以内に重ならないか・24時間あけたか など）は受付役（sgo_tick.handle_hearing）がする
+function hearingOn() { const f = (D && D.features) || {}; return f.hearing === 'on' || f.hearing === true; }
+function hearingRemindBtn(r) {
+  if (!hearingOn() || r.project !== '広告' || r.kind !== 'utage' || r.past === '1' || parse(r.start) <= nowD()) return '';
+  return '<div class="act" style="margin-top:8px"><button class="go second" type="button" data-hearing="' + esc(r.applicant_id) + '">📨 ヒアリングのリマインドを送る</button>' +
+    '<div class="note">押すと、送る中身を確かめる画面が出ます。自動の督促と3時間以内に重なるとき・24時間以内に送ったときは送りません。</div></div>';
+}
+function hearingDeadlineWord(r) {
+  const st = parse(r.start); if (!st) return '';
+  const d0 = new Date(nowD().getFullYear(), nowD().getMonth(), nowD().getDate()), d1 = new Date(st.getFullYear(), st.getMonth(), st.getDate());
+  const days = Math.round((d1 - d0) / 864e5);
+  if (days <= 0) return '面談の前まで'; if (days === 1) return '今日まで'; if (days === 2) return '明日まで';
+  const b = new Date(d1.getTime() - 864e5); return (b.getMonth() + 1) + '/' + b.getDate() + 'まで';
+}
+function askHearing(id) {
+  const r = meetingById(id); if (!r) return;
+  const sei = String(r.name || '').replace(/　/g, ' ').split(' ')[0] || 'お客様';
+  const text = sei + 'さん、ヒアリングシートってまだでしたよね？' + hearingDeadlineWord(r) + 'なので、よかったら記入お願いします！';
+  openSheet('<h3>ヒアリングのリマインドを送る</h3><div class="note" style="margin:0 0 4px">' + esc(r.name + 'さん（' + mdt(r.start) + '・担当 ' + (r.member || '未確認') + '）') + '</div>' +
+    '<ul class="items"><li>担当（' + esc(r.member || '未確認') + '）の名前とアイコンで、お客様の LINE に送ります</li><li>文面：「' + esc(text) + '」＋ヒアリングシートのリンク</li>' +
+    '<li>自動の督促と3時間以内に重なるとき・24時間以内に送ったとき・回答済みのときは、送らずに理由を出します</li></ul>' +
+    '<div class="row2"><button class="go second" type="button" data-close>やめる</button><button class="go" type="button" id="hrYes">送る</button></div>');
+  $('#hrYes').onclick = () => { closeSheet(); sendHearing(id); };
+}
+async function sendHearing(id) {
+  WATCH[id] = { cls: 'wait', text: '受け付けました。確かめてから送ります…（数秒〜1分ほど）' }; render();
+  const j = await api('hearing', { client_id: cid('h'), applicant_id: id });
+  if (!j.ok) { WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
+  WATCH[id].id = j.id;
+  poll(j.id, q => {
+    if (q.status === 'timeout') WATCH[id] = { cls: 'ng', text: TIMEOUT_TEXT };
+    else WATCH[id] = { cls: q.status === 'done' ? 'ok' : 'ng', text: (q.result_title ? q.result_title + '\n' : '') + (q.result_lines || '') };
+    load(true);
+  });
 }
 function planPane(r) {
   if (!r.plan) return '<div class="note" style="margin:0">まだありません。作戦会議は一次面談のあとに作られます。</div>';
@@ -1008,6 +1104,56 @@ function prepHtml(r) {
     (lg ? '<button type="button" data-prep="l" class="' + (tab === 'l' ? 'on' : '') + '" aria-pressed="' + (tab === 'l') + '">💬 LINE<small>（' + LG.prepLabel(r) + '）</small></button>' : '') + '</div>' +
     '<div class="pbody">' + (tab === 'l' && lg ? LG.prepPane(r) : tab === 'p' ? planPane(r) : hearingPane(r)) + '</div></div>';
 }
+// ---- 面談カードのコメント（2026-11-26 006 SHUHEY）：Chatwork でやっていた「この人どうなってる？」を面談ごとに ----
+// 中身は受け口のスプレッドシート（sgo_comments）だけに保存（このページには書かない）。見た時刻も受け口に人ごとに覚えるので、別の端末で開いても新着は消える
+const CMTD = {}, CMTW = {}, CMT_SEEN = {};
+function teamRows() { return (D && D.team_comments) || []; }   // ほかの担当の面談のコメント（Sales GO!-037：営業担当はだれの面談のコメントも見て書ける）
+function cmtRow(id) { return meetingById(id) || teamRows().find(t => t.applicant_id === id); }   // 書きかけ（描き直しても消さない）・送っている途中／失敗・開いたときの未読の数（強調用）
+function cmtName(by) { return honor(by); }
+function cmtHtml(r) {
+  const id = r.applicant_id, list = r.comments || [], w = CMTW[id];
+  let h = '<div class="cmt"><h3>💬 コメント<small>営業担当のみんなと管理者（SHUHEY・YUSUKE先生）が見られます</small></h3>' +
+    '<textarea data-cmt="' + esc(id) + '" maxlength="1000" aria-label="コメント" placeholder="例：この方、ご家族の反対が強いです。次の進め方を相談したいです">' + esc(CMTD[id] || '') + '</textarea>' +
+    '<div class="note" style="margin:0 0 6px">送ると Chatwork の担当者グループで相手に知らせます（お客様の名前と1行目が載ります）。</div>' +
+    '<button class="go" type="button" data-cmt-send="' + esc(id) + '"' + (w && w.cls === 'wait' ? ' disabled' : '') + '>' + (w && w.cls === 'wait' ? '送っています…' : 'コメントを送る') + '</button>';
+  if (w && w.cls !== 'wait') h += '<div class="result ' + w.cls + '">' + esc(w.text) + '</div>';
+  let hot = CMT_SEEN[id] || 0;   // 開いたときの未読の数だけ、自分以外の新しいものから強調する
+  h += list.length ? '<div class="cm-list">' + list.map(c => {
+    const un = !c.mine && hot > 0; if (un) hot--;
+    return '<div class="cm' + (c.mine ? ' mine' : '') + (un ? ' unread' : '') + '"><div class="cm-h"><b>' + esc(cmtName(c.by)) + (c.mine ? '（自分）' : '') + '</b><span>' + esc(mdt(c.at)) + '</span>' +
+      (un ? '<span class="badge new">新着</span>' : '') + (c.mine ? '<button type="button" class="del" data-cmt-del="' + esc(c.id) + '">消す</button>' : '') + '</div><p>' + esc(c.body) + '</p></div>';
+  }).join('') + '</div>' : '<div class="note">まだコメントはありません。</div>';
+  return h + '</div>';
+}
+function cmtOpened(id) {   // カードを開いたら既読にする（受け口に人ごとに覚える）
+  const r = cmtRow(id); if (!r || !(+r.comments_unread)) return;
+  CMT_SEEN[id] = +r.comments_unread; r.comments_unread = 0; render();
+  api('comment_seen', { applicant_id: id }).then(j => { if (!j.ok && j.error !== 'off') toast(errMsg(j)); });
+}
+async function sendCmt(id) {
+  const body = String(CMTD[id] || '').trim();
+  if (!body) { CMTW[id] = { cls: 'ng', text: 'コメントを書いてください' }; renderMeet(); return; }
+  CMTW[id] = { cls: 'wait' }; renderMeet();
+  const j = await api('comment', { applicant_id: id, body, client_id: cid('cm') });
+  if (!j.ok) { CMTW[id] = { cls: 'ng', text: errMsg(j) }; renderMeet(); return; }
+  const r = cmtRow(id); if (r) { r.comments = j.comments || []; r.comments_unread = 0; }
+  delete CMTW[id]; CMTD[id] = ''; CMT_SEEN[id] = 0; render(); toast('コメントを送りました');
+}
+function askCmtDel(cmId) {
+  const r = rowsAll().concat(teamRows()).find(x => (x.comments || []).some(c => c.id === cmId)); if (!r) return;
+  const c = r.comments.find(x => x.id === cmId), body = String(c.body || '');
+  openSheet('<div class="sh-top"><h3>コメントを消す</h3><button class="x" type="button" data-close>閉じる</button></div>' +
+    '<div class="cm mine"><div class="cm-h"><b>' + esc(cmtName(c.by)) + '（自分）</b><span>' + esc(mdt(c.at)) + '</span></div><p>' + esc(body.slice(0, 200)) + (body.length > 200 ? '…' : '') + '</p></div>' +
+    '<div class="note" style="margin:8px 0">消すと、みんなの画面から見えなくなります（元に戻せません）。</div>' +
+    '<div class="act"><button class="go undo" type="button" id="cmDelGo">消す</button></div>', 'cmdel');
+  $('#cmDelGo').onclick = async () => {
+    $('#cmDelGo').disabled = true;
+    const j = await api('comment_del', { id: cmId });
+    closeSheet();
+    if (!j.ok) { toast(errMsg(j)); return; }
+    r.comments = j.comments || []; render(); toast('コメントを消しました');
+  };
+}
 function tabiLocked(r) { return r.project === '旅キャリ' && !(D.features && D.features.op_tabi && r.can_operate === '1'); }
 function card(r) {
   const id = r.applicant_id, w = WATCH[id], busy = !!r.busy || (w && w.cls === 'wait');
@@ -1022,8 +1168,10 @@ function card(r) {
   if (r.report === 'sending') b += '<span class="badge">報告を処理中</span>';
   if (r.report === 'done') b += '<span class="badge on">報告済み' + (r.report_summary ? '：' + esc(r.report_summary) : '') + '</span>';
   if (r.plan) b += '<span class="badge on">🗒 作戦会議あり</span>';
+  if (+r.comments_unread) b += '<span class="badge new">💬 新着コメント ' + (+r.comments_unread) + '</span>';   // 2026-11-26 006
+  else if ((r.comments || []).length) b += '<span class="badge">💬 コメント ' + r.comments.length + '</span>';
   let h = '<div class="card' + (OPEN === id ? ' open' : '') + '" data-id="' + esc(id) + '"><div class="row"><div class="tp"><span class="nm">' + custName(r) + '</span>' +
-    '<span class="when">' + esc(mdt(r.start)) + '</span></div><div class="sub">担当 ' + esc(r.member || '未確認') + '・' + esc(r.stage) + '</div><div class="badges">' + b + '</div>' + prepSummary(r) + '</div><div class="actions">' + (window.CaseAsk ? CaseAsk.cardBtn(r) : '') + prepHtml(r);   // 面談の準備をいちばん上に（2026-11-26 SHUHEY）
+    '<span class="when">' + esc(mdt(r.start)) + '</span></div><div class="sub">担当 ' + esc(r.member || '未確認') + '・' + esc(r.stage) + '</div><div class="badges">' + b + '</div>' + prepSummary(r) + '</div><div class="actions">' + (window.CaseAsk ? CaseAsk.cardBtn(r) : '') + prepHtml(r) + cmtHtml(r);   // 面談の準備をいちばん上に（2026-11-26 SHUHEY）・その下にコメント（006）
   const dis = busy ? ' disabled' : '';
   if (window.LG) h += LG.cardLink(r);   // LINE GO! が off のときは今までの「LINEトークを開く」（Sales GO!-007）
   else if (r.talk_url) h += '<div class="act"><a class="go second" style="display:block;text-align:center;text-decoration:none" href="' + esc(r.talk_url) + '" target="_blank" rel="noopener noreferrer">💬 LINEトークを開く（1対1）</a></div>';   // 2026-11-26 SHUHEY
@@ -1192,6 +1340,7 @@ function askOp(op, id) {
   $('#opYes').onclick = () => { closeSheet(); if (op === 'rebook') sendOp('reschedule', id, '', { rebook: true }); else sendOp(op, id, arg); };   // 取り直しは受け口では reschedule＋rebook
 }
 async function sendOp(op, id, arg, extra) {
+  const r0 = meetingById(id) || {};
   WATCH[id] = { cls: 'wait', text: '受け付けました。実行しています…（数秒〜1分ほど）' }; render();
   const j = await api('op', Object.assign({ client_id: cid('o'), applicant_id: id, op, arg }, extra || {}));
   if (!j.ok) { WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
@@ -1199,8 +1348,36 @@ async function sendOp(op, id, arg, extra) {
   poll(j.id, q => {
     if (q.status === 'timeout') WATCH[id] = { cls: 'ng', text: TIMEOUT_TEXT };
     else WATCH[id] = { cls: q.status === 'done' ? 'ok' : 'ng', text: (q.result_title ? q.result_title + '\n' : '') + (q.result_lines || '') };
+    if (extra && extra.rebook && q.status === 'done') rebookKeep(id, r0, q);   // 予約URLは1時間とっておく（GB-20261208-0011）
     load(true);
   });
+}
+// 日程の取り直しの予約URL（GB-20261208-0011・SAKI「数分で消えて予約URLが分からなくなった」）。
+// 取り直すと面談は一覧から外れるので、カードの結果といっしょに URL も消えていた。出てから1時間は今日・面談の上に出し続ける（再読み込みしても残る）
+const REBOOK_MIN = 60;
+function rebookList() {
+  let a = []; try { a = JSON.parse(ls.get('rebook', '[]')) || []; } catch (e) {}
+  const now = Date.now(), b = a.filter(x => x && x.url && now - x.at < REBOOK_MIN * 60000);
+  if (b.length !== a.length) ls.set('rebook', JSON.stringify(b));
+  return b;
+}
+function rebookKeep(id, r, q) {
+  const m = String(q.result_lines || '').match(/https?:\/\/\S+/); if (!m) return;
+  const url = m[0].replace(/[）)」。、,.]+$/, '');
+  const a = rebookList().filter(x => x.id !== id);
+  a.unshift({ id, name: r.name || '', insta: r.insta || '', url, at: Date.now() });
+  ls.set('rebook', JSON.stringify(a.slice(0, 10)));
+}
+function rebookHtml() {
+  const a = rebookList(); if (!a.length) return '';
+  return a.map(x => {
+    const till = new Date(x.at + REBOOK_MIN * 60000);
+    return '<div class="box info rebook"><div class="tp"><b>📮 日程の取り直し：' + esc(x.name ? x.name + ' さん' : (x.insta ? '@' + x.insta : 'お客様')) + 'の予約URL</b>' +
+      '<button class="x" type="button" data-rebook-del="' + esc(x.id) + '" aria-label="この予約URLの表示を消す">×</button></div>' +
+      '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.url) + '</a>' +
+      '<div class="row2"><button class="go" type="button" data-rebook-copy="' + esc(x.id) + '">予約URLをコピー</button></div>' +
+      '<div class="note">LINE でお客様に送ってください。' + till.getHours() + ':' + p2(till.getMinutes()) + ' まで（1時間）ここに出しています。</div></div>';
+  }).join('');
 }
 const CT_PLANS = { Pro: ['195', '185'], Standard: ['165', '155'], Light: ['125', '115'] };
 function askContract(id) {
@@ -1448,15 +1625,19 @@ function formHtml() {
   // 未成約の理由
   if (s.reason) {
     h += '<div class="q"><div class="qt">' + (REP.f.result.indexOf('検討中') >= 0 ? '決めきれなかった理由' : '未成約の理由') + '</div><div class="opts two">' + LOST.map(x => opt('lost_reason', x, x, '', f.lost_reason === x)).join('') + '</div>' +
-      (f.lost_reason === 'その他' ? '<input type="text" data-f="lost_reason_note" maxlength="200" value="' + esc(f.lost_reason_note || '') + '" placeholder="ひとこと（必須）" style="margin-top:8px">' : '') +
+      (f.lost_reason === 'その他' ? '<input type="text" data-f="lost_reason_note" maxlength="200" value="' + esc(f.lost_reason_note || '') + '" placeholder="ひとこと（必須）" style="margin-top:8px">' + cntHtml('lost_reason_note', f.lost_reason_note) : '') +
       (f.lost_reason === '価格' ? '<div class="note">値引きや支払条件の個別の約束はせず、会社へ引き継いでください。</div>' : '') + '</div>';
   }
-  h += '<div class="q"><div class="qt">次回アクション' + (s.action ? '<small>検討中のときは必須</small>' : '<small>任意</small>') + '</div><input type="text" data-f="next_action" maxlength="300" value="' + esc(f.next_action || '') + '" placeholder="例：金曜に家族と話した結果を聞く"></div>';
-  h += '<div class="q"><div class="qt">振り返り<small>任意・チームに共有されます</small></div><textarea data-f="reflection" maxlength="2000" placeholder="うまくいったこと・次に変えること">' + esc(f.reflection || '') + '</textarea></div>';
+  h += '<div class="q"><div class="qt">次回アクション' + (s.action ? '<small>検討中のときは必須</small>' : '<small>任意</small>') + '</div><input type="text" data-f="next_action" maxlength="300" value="' + esc(f.next_action || '') + '" placeholder="例：金曜に家族と話した結果を聞く">' + cntHtml('next_action', f.next_action) + '</div>';
+  h += '<div class="q"><div class="qt">振り返り<small>任意・チームに共有されます</small></div><textarea data-f="reflection" maxlength="2000" placeholder="うまくいったこと・次に変えること">' + esc(f.reflection || '') + '</textarea>' + cntHtml('reflection', f.reflection) + '</div>';
   h += '<div id="repErrs">' + errsHtml() + '</div>';
   h += '<button class="go" type="button" id="repNext"' + (featOn(m.project) ? '' : ' disabled') + '>確認へ進む</button>';
   return h;
 }
+// 報告の文字数（GB-20261205-0010「報告の文字数教えて下さい」）：書いた数と上限を欄の下に出す
+const CNT_MAX = { next_action: 300, reflection: 2000, lost_reason_note: 200 };
+function cntText(k, v) { const n = [...String(v || '')].length, mx = CNT_MAX[k]; return { t: n + ' / ' + mx + '文字', near: n >= mx * 0.9 }; }
+function cntHtml(k, v) { const c = cntText(k, v); return '<div class="cnt' + (c.near ? ' near' : '') + '" data-cnt="' + k + '">' + c.t + '</div>'; }
 function errsHtml() { return REP && REP.errs.length ? '<div class="box warn" style="margin-bottom:10px"><ul class="errs">' + REP.errs.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul></div>' : ''; }
 function recheck() { if (REP && REP.errs.length) { REP.errs = checkReport(); const b = $('#repErrs'); if (b) b.innerHTML = errsHtml(); } }
 function checkReport() {
@@ -1930,6 +2111,9 @@ function toast(msg, kind, ms) {
 }
 // 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
 const SG_NEWS = [
+  { id: '2026-12-08-rebook-url', date: '12/8', text: '旅キャリの「日程を取り直してもらう」のあとに出る予約URLが、数分で消えてしまうのを直しました。出てから1時間は、今日の画面と面談タブのいちばん上に「📮 日程の取り直し」として出し続けます（コピーのボタンつき・画面を開き直しても残ります）。報告の「次回アクション」「振り返り」の下に、いま何文字か（上限つき）が出るようにもしました。' },
+  { id: '2026-12-08-comments', date: '12/8', text: '面談カードにコメント欄ができました。「この方どうなってる？」「進め方を相談したい」を面談ごとに書けます。営業担当のみんなと管理者が見られて、ほかの担当の面談のコメントも面談タブの「💬 ほかの担当の面談のコメント」から見て返せます。書くと Chatwork の担当者グループで相手にお知らせが届きます。' },
+  { id: '2026-12-08-left-count', date: '12/8', text: '面談タブの上の数字（すべて・広告・旅キャリ・担当ごと）と、今日の画面の「今日の面談」の数を、これから行う残りの面談だけで数えるようにしました。終わった面談・キャンセルになった面談は入りません。' },
   { id: '2026-12-05-member-keep', date: '12/5', text: '直しました：担当を付け替えた面談が、面談のあと元の担当に戻って画面から消え、報告できなくなることがありました。付け替えた担当のまま残るようにしました。あわせて「⚠ 不具合・要望を送る」で送ると、送った人の名前も運営に届くようになりました（お返事しやすくなります）。' },
   { id: '2026-12-05-review-dest', date: '12/5', text: '面談の振り返りの送り先が分かれました。旅キャリ → Discord の営業振り返り、広告 → Chatwork の広告マーケチーム（どちらも Notion のセールス振り返りにも残ります）。報告の画面に出る送り先の表示も合わせました。' },
   { id: '2026-12-04-mute-tabi', date: '12/4', text: '旅キャリの一次面談でも「このお客様への自動の連絡を止める」が押せるようになりました。押すと、そのお客様への旅キャリのリマインドが止まります（お客様へは何も送りません）。「リマインドを再開する」で戻せます。' },
@@ -2047,12 +2231,13 @@ document.addEventListener('click', e => {
   if (t.closest('[data-myrep]')) { openMyReports(); return; }
   const gr = t.closest('[data-go-report]'); if (gr) { startReport(gr.dataset.goReport); return; }
   const gm = t.closest('[data-go-meet]'); if (gm) {
-    goMeet(gm.dataset.goMeet, gm.dataset.from);   // 一覧で探さず、その人のカードだけを開く（Sales GO!-012）
+    goMeet(gm.dataset.goMeet, gm.dataset.from); cmtOpened(gm.dataset.goMeet);   // 一覧で探さず、その人のカードだけを開く（Sales GO!-012）
     const el = $('.card[data-id="' + CSS.escape(gm.dataset.goMeet) + '"]'); if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); }
     return;
   }
   const fp = t.closest('[data-fp]'); if (fp) { FP = fp.dataset.fp; render(); return; }
   const fm = t.closest('[data-fm]'); if (fm) { FM = fm.dataset.fm; NUM_ALL = !FM; render(); load(); return; }
+  const hr = t.closest('[data-hearing]'); if (hr) { askHearing(hr.dataset.hearing); return; }   // Sales GO!-038
   const op = t.closest('[data-op]'); if (op) { askOp(op.dataset.op, op.closest('.card').dataset.id); return; }
   if (t.closest('#addExt')) { openExt(); return; }
   const k = t.closest('[data-k]'); if (k && REP) { setField(k.dataset.k, k.dataset.v); return; }
@@ -2076,12 +2261,20 @@ document.addEventListener('click', e => {
   const al = t.closest('[data-all]'); if (al) { NUM_ALL = al.dataset.all === '1'; NUM_I = 0; renderNum(); return; }
   const fq = t.closest('[data-faq]'); if (fq) { faqToChat(+fq.dataset.faq); return; }
   const rt = t.closest('[data-retry]'); if (rt) { askBot(+rt.dataset.retry); return; }
-  const row = t.closest('.card .row'); if (row) { const id = row.parentNode.dataset.id; OPEN = OPEN === id ? '' : id; renderMeet(); return; }
+  const rc = t.closest('[data-rebook-copy]'); if (rc) { const x = rebookList().find(v => v.id === rc.dataset.rebookCopy); if (x) copyPay(x.url, '予約URL'); return; }
+  const rd = t.closest('[data-rebook-del]'); if (rd) { ls.set('rebook', JSON.stringify(rebookList().filter(v => v.id !== rd.dataset.rebookDel))); render(); return; }
+  const cs = t.closest('[data-cmt-send]'); if (cs) { sendCmt(cs.dataset.cmtSend); return; }   // コメント（2026-11-26 006）
+  const cd = t.closest('[data-cmt-del]'); if (cd) { askCmtDel(cd.dataset.cmtDel); return; }
+  if (t.closest('.cmt')) return;   // コメント欄の中を押してもカードを閉じない
+  if (t.closest('[data-tc]')) return;   // ほかの担当の面談のコメント（開閉しない）
+  const row = t.closest('.card .row'); if (row) { const id = row.parentNode.dataset.id; OPEN = OPEN === id ? '' : id; renderMeet(); if (OPEN) cmtOpened(OPEN); return; }
 });
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.dt != null) DT[t.dataset.dt] = t.value;
+  if (t.dataset.cmt != null) { CMTD[t.dataset.cmt] = t.value; if (CMTW[t.dataset.cmt] && CMTW[t.dataset.cmt].cls === 'ng') delete CMTW[t.dataset.cmt]; }   // コメントの書きかけ（006）
   if (t.dataset.f && REP) { REP.f[t.dataset.f] = t.value; saveDraft(); recheck(); }
+  if (t.dataset.f && CNT_MAX[t.dataset.f]) { const b = $('[data-cnt="' + t.dataset.f + '"]'), c = cntText(t.dataset.f, t.value); if (b) { b.textContent = c.t; b.classList.toggle('near', c.near); } }   // 報告の文字数
   if (t.id === 'faqQ') { FAQ_Q = t.value; $('#faqList').innerHTML = faqHtml(); }
   if (t.dataset.sim === 'goal' || t.dataset.sim === 'rate') { SIM[t.dataset.sim] = t.value; const o = $('#simOut'); if (o) o.innerHTML = simOutHtml(); }   // 目標から逆算
 });
@@ -2154,6 +2347,20 @@ function demoData() {
     row(Object.assign({ applicant_id: 'tabi1demo22', name: '吉田 まい', start: at(1, 11), member: 'NAO', insta: 'mihon_mai_walk', appointer: '見本アポ ゆい' }, tabi1)),
     row({ applicant_id: 'demo23', name: '山田 こうき', start: at(2, 20), member: 'RYO' })
   ]);
+  // 面談カードのコメントの見本（2026-11-26 006・架空）。new＝まだ見ていない（自分以外のものだけ新着に数える）
+  const ME = DEMO_CMT_ME();
+  const mkc = (by, t, body, isNew) => ({ id: 'demo-cm-' + Math.random().toString(36).slice(2, 10), at: t, by, role: by === 'SHUHEY' || by === 'YUSUKE' ? 'admin' : 'member', body, mine: by === ME, _new: !!isNew });
+  const CM = {
+    demo03: [mkc('SHUHEY', at(0, 11, 40), '見本：ヒアリングを見ると、派遣の契約更新が一番の不安みたいです。今日は最初に更新の時期を聞いてみてください', true)],
+    demo10: [mkc('YUSUKE', at(-1, 18, 5), '見本：奥さまも同席できるか聞いてみましょう。家族向けの説明の資料はこちらで用意します'),
+      mkc('MIKA', at(-1, 16, 30), '見本：前回は奥さまと相談すると持ち帰りでした。次の面談の進め方を相談したいです')],
+    demo08: [mkc('MIKA', at(-2, 21, 10), '見本：検討中。来週の日曜に電話の約束をしました\n家族の反応を聞いてから決めるそうです')],
+    demo21: [mkc('RYO', at(0, 12, 20), '見本：不参加でした。LINE で日程を聞き直しています', true)]
+  };
+  meetings.forEach(r => { const l = CM[r.applicant_id] || []; r.comments = l; r.comments_unread = l.filter(c => !c.mine && c._new).length; });
+  const team = DEMO_ADMIN ? [] : [{ applicant_id: 'demo31', name: '見本 さくら', start: at(-1, 19), member: 'RYO', project: '広告', kind: 'utage',
+    comments: [mkc('RYO', at(0, 10, 15), '見本：この方、MIKAさんの前回の面談の方と同じ悩みでした。進め方を教えてほしいです', true)] }];
+  team.forEach(r => { r.comments_unread = r.comments.filter(c => !c.mine && c._new).length; });
   const ym = n => { const d = new Date(now.getFullYear(), now.getMonth() - n, 1); return d.getFullYear() + '-' + p2(d.getMonth() + 1); };
   const mk = (n, done, won, A, B, C, Dd, none, ad) => ({ ym: ym(n), done, won, rate: 0, ranks: { A, B, C, D: Dd, none }, by_project: { '広告': { done: ad[0], won: ad[1] }, '旅キャリ': { done: done - ad[0], won: won - ad[1], first: (done - ad[0]) * 3 + 1, to_second: (done - ad[0]) + 1 } } });
   const months = [mk(0, 9, 3, 3, 2, 2, 1, 1, [5, 2]), mk(1, 11, 3, 4, 3, 2, 1, 1, [7, 2]), mk(2, 8, 2, 2, 3, 1, 1, 1, [8, 2]), mk(3, 10, 3, 3, 3, 2, 1, 1, [10, 3]), mk(4, 7, 1, 1, 2, 2, 1, 1, [7, 1]), mk(5, 6, 1, 1, 2, 1, 1, 1, [6, 1])];
@@ -2165,10 +2372,10 @@ function demoData() {
     ok: true, now: stamp(now), today: ymd(now),
     user: { name: me, role: DEMO_ADMIN ? 'admin' : 'member', member: mine },
     members: DEMO_ADMIN ? ['MIKA', 'RYO', 'NAO', 'KEN'] : ['MIKA', 'RYO', 'NAO', 'KEN'],
-    features: { report_ad: 'on', report_tabi: 'on', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', report_once: params.get('once') === '1', op_tabi2_write: params.get('t2w') === '1', tabi_remind: params.get('rr') === '1' ? 'on' : '',   // ?rr=1 旅キャリの日程変更用リマインド（2026-12-07）   // 見本：?once=1 報告は1回だけ／?t2w=1 二次面談の書き込み（段3）
+    features: { report_ad: 'on', report_tabi: 'on', hearing: 'on', hearing_text: 'A', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', report_once: params.get('once') === '1', op_tabi2_write: params.get('t2w') === '1', tabi_remind: params.get('rr') === '1' ? 'on' : '',   // ?rr=1 旅キャリの日程変更用リマインド（2026-12-07）   // 見本：?once=1 報告は1回だけ／?t2w=1 二次面談の書き込み（段3）
       line_go: 'send', case_ask: 'on', ...(params.get('tl') === '1' ? { tabi_line: 'read' } : params.get('tl') === '2' ? { tabi_line: 'send' } : {}) },   // 旅キャリの LINE（Sales GO!-026）は ?tl=1（見るだけ）／?tl=2（返信ボタン）のときだけ
     meta: { list_updated_at: at(0, now.getHours(), Math.floor(now.getMinutes() / 10) * 10), tabi_updated_at: '', stale: '' },
-    meetings, busy: { KAZUKI: [at(1, 12, 0)], YUSUKE: [], HIROE: [at(1, 13, 0)], SAKI: [], YURIE: [at(1, 12, 0)], SHUHEY: [] }, priority: [['KAZUKI', 'YUSUKE', 'HIROE'], ['SAKI', 'YURIE'], ['SHUHEY']],
+    meetings, team_comments: team, busy: { KAZUKI: [at(1, 12, 0)], YUSUKE: [], HIROE: [at(1, 13, 0)], SAKI: [], YURIE: [at(1, 12, 0)], SHUHEY: [] }, priority: [['KAZUKI', 'YUSUKE', 'HIROE'], ['SAKI', 'YURIE'], ['SHUHEY']],
     todo: [{ level: 'warn', text: 'ヒアリングシートがまだです（今日 20:00・田中 けんたさん）', applicant_id: 'demo03' },
       { level: 'info', text: '日程が決まっていない方がいます（中村 だいきさん・リマインド停止中）', applicant_id: 'demo07' }],
     stats: { months, history: hist, gap: [] },
@@ -2195,6 +2402,7 @@ function demoData() {
     } : undefined
   };
 }
+function DEMO_CMT_ME() { return DEMO_ADMIN ? 'SHUHEY' : 'MIKA'; }   // 見本で「自分」として書く名前
 function demoWill(m, p) {
   const out = [], tabi = m.project === '旅キャリ', s = tabi ? TABI[p.result] : AD[p.result];
   const insta = instaKey(m.insta || p.insta);
@@ -2235,7 +2443,20 @@ function demoApi(action, body) {
     const m = r || { project: body.report.project, insta: body.report.insta };
     return Promise.resolve({ ok: true, id, will: demoWill(m, body.report) });
   }
+  if (action === 'comment' || action === 'comment_del' || action === 'comment_seen') {   // コメント（2026-11-26 006）：見本の画面の中だけで足す・消す
+    const pool = DEMO_D.meetings.concat(DEMO_D.team_comments || []);
+    const r = action === 'comment_del' ? pool.find(x => (x.comments || []).some(c => c.id === body.id)) : pool.find(x => x.applicant_id === body.applicant_id);
+    if (!r) return Promise.resolve({ ok: false, error: 'state' });
+    if (action === 'comment') {
+      const t = String(body.body || '').trim(); if (!t) return Promise.resolve({ ok: false, error: 'input', message: 'コメントを書いてください' });
+      r.comments = [{ id: 'demo-cm-' + Math.random().toString(36).slice(2, 10), at: stamp(demoNow()), by: DEMO_CMT_ME(), role: DEMO_ADMIN ? 'admin' : 'member', body: t, mine: true }].concat(r.comments || []);
+    }
+    if (action === 'comment_del') r.comments = r.comments.filter(c => c.id !== body.id);
+    r.comments_unread = 0; (r.comments || []).forEach(c => { c._new = false; });
+    return Promise.resolve({ ok: true, comments: JSON.parse(JSON.stringify(r.comments || [])), unread: 0 });
+  }
   if (action === 'op') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'op', op: body.rebook ? 'rebook' : body.op, aid: body.applicant_id, arg: body.arg }; return Promise.resolve({ ok: true, id }); }
+  if (action === 'hearing') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'hearing' }; return Promise.resolve({ ok: true, id }); }   // Sales GO!-038
   if (action === 'ask') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'ask', q: body.q }; return Promise.resolve({ ok: true, id }); }
   if (action === 'status' || action === 'cancel') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'status' }; return Promise.resolve({ ok: true, id }); }
   if (action === 'request') {
@@ -2243,6 +2464,7 @@ function demoApi(action, body) {
     if (Date.now() - q.t < 2200) return Promise.resolve({ ok: true, request: { id: body.id, status: 'running' } });
     if (q.kind === 'lg' && window.LG) return Promise.resolve(LG.demoRequest(q, body.id));
     if (q.kind === 'tl' && window.TL) return Promise.resolve(TL.demoRequest(q, body.id));
+    if (q.kind === 'hearing') return Promise.resolve({ ok: true, request: { id: body.id, status: 'done', result_title: '（見本）ヒアリングのリマインドを送りました', result_lines: '見本なので、実際にはだれにも送っていません。' } });
     if (q.kind === 'report') {
       const r = DEMO_D.meetings.find(x => x.applicant_id === q.aid);
       if (r) { r.report = 'done'; r.report_summary = q.p.result + (q.p.rank ? '・区分' + q.p.rank : ''); }
@@ -2283,7 +2505,7 @@ else {
   load().then(() => {
     if (!D) return;
     showTab(TAB);
-    if (DEMO && params.get('open')) { OPEN = params.get('open'); renderMeet(); }
+    if (DEMO && params.get('open')) { OPEN = params.get('open'); renderMeet(); if (!params.get('keepnew')) cmtOpened(OPEN); }
     if (DEMO && params.get('report')) startReport(params.get('report'));
     if (DEMO && params.get('bot') === '1') openBot();
     if (DEMO && params.get('pm') && window.PM) PM.open();   // 見本で動画タブを開く（pm=1）

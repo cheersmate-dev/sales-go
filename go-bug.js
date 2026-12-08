@@ -16,6 +16,9 @@
        demo: false,                   // true なら送らない
        dark: "auto"                   // ダークモード："auto"＝アプリがダークに対応している（color-scheme に dark が入る）ときだけ端末のダークに合わせる／false＝いつもライト
      };
+   動画のURL（2026-12-08 GO!シリーズ全体-014）：スクショの下に「動画のURL」欄（任意・3本まで・Loom・Dropbox・Googleドライブ・YouTube など）。
+     送るときは本文の最後に「🎥 動画のURL」として足す（受け口を変えなくても台帳とChatworkに届く）＋ videos でも渡す。文字数（2000字）は本文＋URLで数える。
+     URLの形でないものが入っているあいだは送れない。下書きにも残す
    ほかから開く：GoBug.open("bug")／Bot の中に置く1行：GoBug.row()（押すと開く・data-gobug） */
 (function () {
   "use strict";
@@ -25,6 +28,20 @@
     ["ask", "質問・相談", "聞きたいこと", "M4 5h16v11H10l-5 4v-4H4z"], ["other", "その他", "なんでも", "M6 3h9l4 4v14H6zM9 12h7M9 16h5"]];
   const PH = {bug: "何をしたら、どうなったか\n例：「面談」のタブを押すと、白い画面のまま動かない",
     idea: "あったらうれしいこと・直してほしいところ\n例：先週の記録も並べて見たい", ask: "使い方など、聞きたいこと", other: "運営に伝えたいこと"};
+  const VID_MAX = 3, VID_RE = /https?:\/\/[^\s<>"'「」『』（）()、，,]+/g;
+  // 動画のURLの欄を読む：{urls（3本まで）, bad（何か書いてあるのにURLが無い）, more（4本以上あった）}
+  const vids = s => {
+    const raw = String(s || "").trim(); if (!raw) return {urls: [], bad: false, more: false};
+    const all = [...new Set((raw.match(VID_RE) || []).map(u => u.replace(/[.。]+$/, "")).filter(u => { try { return /^https?:$/.test(new URL(u).protocol) && u.length <= 500; } catch (e) { return false; } }))];
+    return {urls: all.slice(0, VID_MAX), bad: !all.length, more: all.length > VID_MAX};
+  };
+  const vidSvc = u => { let h = ""; try { h = new URL(u).hostname.toLowerCase(); } catch (e) {}
+    return /loom\.com$/.test(h) ? "Loom" : /dropbox(usercontent)?\.com$|db\.tt$/.test(h) ? "Dropbox" : /(drive|docs)\.google\.com$/.test(h) ? "Googleドライブ" : /youtu\.be$|youtube\.com$/.test(h) ? "YouTube"
+      : /icloud\.com$/.test(h) ? "iCloud" : /vimeo\.com$/.test(h) ? "Vimeo" : /1drv\.ms$|onedrive\.live\.com$|sharepoint\.com$/.test(h) ? "OneDrive" : /photos\.app\.goo\.gl$|photos\.google\.com$/.test(h) ? "Googleフォト" : "動画"; };
+  const vidText = urls => urls.length ? "\n\n🎥 動画のURL\n" + urls.map(u => `・${vidSvc(u)}：${u}`).join("\n") : "";
+  const lenAll = d => (d.text || "").trim().length + vidText(vids(d.vid).urls).length;
+  const vidSt = v => v.bad ? `<p class="gb-vbad" role="alert">URLの形になっていません。https:// から始まるURLを貼ってください</p>`
+    : v.urls.length ? `<p class="gb-hint gb-vok">✓ ${v.urls.map(u => esc(vidSvc(u))).join("・")}の動画${v.urls.length > 1 ? v.urls.length + "本" : ""}をいっしょに送ります${v.more ? `（${VID_MAX}本まで）` : ""}</p>` : "";
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const svg = (d, cls) => `<svg class="${cls || ""}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const ICO = {cam: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", send: "M22 2 11 13M22 2l-7 20-4-9-9-4z", x: "M6 6l12 12M18 6 6 18", check: "M5 12.5l4.5 4.5L19 7", chev: "M9 6l6 6-6 6"};
@@ -101,6 +118,9 @@
   .gb-ta{position:relative}.gb-ta textarea{width:100%;box-sizing:border-box;min-height:150px;font:inherit;font-size:16px;line-height:1.6;padding:12px 12px 26px;border:1.5px solid var(--gb-line);border-radius:14px;resize:vertical;color:var(--gb-ink);background:var(--gb-card)}
   .gb-ta textarea:focus,.gb-sel:focus{outline:0;border-color:var(--gb-accent)}
   .gb-count{position:absolute;right:12px;bottom:8px;font-size:11px;color:var(--gb-sub)}.gb-ta.over .gb-count{color:var(--gb-err);font-weight:700}
+  .gb-vid{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid var(--gb-line);border-radius:12px;background:var(--gb-card);color:var(--gb-ink)}
+  .gb-vid:focus{outline:0;border-color:var(--gb-accent)}.gb-vid.bad{border-color:var(--gb-err)}
+  .gb-vok{color:var(--gb-ink);font-weight:700}.gb-vbad{font-size:12px;font-weight:700;color:var(--gb-err);margin:6px 0 0}
   .gb-cheer{font-size:12.5px;color:var(--gb-sub);background:var(--gb-soft);border-radius:12px;padding:10px 12px;margin:12px 0 0;line-height:1.6}
   .gb-meta{font-size:11px;color:var(--gb-sub);margin:12px 0;line-height:1.5}
   .gb-err{display:flex;gap:8px;background:#FDECEA;color:var(--gb-err);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.5;margin-top:12px}
@@ -138,7 +158,9 @@
   .gb-dk .gb-row .gb-ib,.gb-dk .gb-req,.gb-dk .gb-check,.gb-dk .gb-send{color:#0B1530}
   .gb-dk .gb-more{color:#9CC8F4}
   .gb-dk .gb-ta textarea:focus,.gb-dk .gb-sel:focus{border-color:var(--gb-gold)}
-  .gb-dk .gb-ta textarea::placeholder{color:#7C88AA}`;
+  .gb-dk .gb-ta textarea::placeholder,.gb-dk .gb-vid::placeholder{color:#7C88AA}
+  .gb-dk .gb-vid:focus{border-color:var(--gb-gold)}
+  .gb-dk .gb-add{color:#9CC8F4;border-color:#5B6FA8}`;
   const st = document.createElement("style"); st.id = "gbStyle"; st.textContent = css; document.head.appendChild(st);
   /* ダークの切りかえ：アプリの color-scheme（dark が入るか）と data-theme・端末の設定を見て、html に gb-dk をつけはずしする */
   const dk = () => {
@@ -191,11 +213,11 @@
     if (S.sent) {
       box.innerHTML = `${head}<div class="gb-done" role="status"><span class="gb-check">${svg(ICO.check)}</span><b>ありがとうございます！</b>
         <p>${demo() ? "見本なので、実際にはどこにも送っていません。" : "運営が読んで、直したらアプリに反映します。<br>必要なときは、こちらから連絡します。"}</p>
-        <dl class="gb-sum"><div><dt>種類</dt><dd>${esc(kindName(S.sent.kind))}</dd></div><div><dt>画面</dt><dd>${esc(S.sent.screen || "—")}</dd></div><div><dt>${S.sent.n ? "スクショ" : "文字数"}</dt><dd>${S.sent.n ? S.sent.n + "枚" : S.sent.text.length + "字"}</dd></div></dl>
+        <dl class="gb-sum"><div><dt>種類</dt><dd>${esc(kindName(S.sent.kind))}</dd></div><div><dt>画面</dt><dd>${esc(S.sent.screen || "—")}</dd></div><div><dt>${S.sent.v ? "動画" : S.sent.n ? "スクショ" : "文字数"}</dt><dd>${S.sent.v ? S.sent.v + "本" : S.sent.n ? S.sent.n + "枚" : S.sent.text.length + "字"}</dd></div></dl>
         <div class="gb-acts"><button type="button" class="gb-send" data-gbclose>閉じる</button><button type="button" class="gb-more" data-gbagain>もう1件送る</button></div></div>`;
       return;
     }
-    const len = d.text.length, empty = !d.text.trim(), over = len > MAX;
+    const vid = vids(d.vid), len = lenAll(d), empty = !d.text.trim(), over = len > MAX;
     const opts = [...new Set([d.screen, S.auto, ...(C.screens || []), "アプリ全体・その他"].filter(Boolean))];
     box.innerHTML = `${head}<div class="gb-body">
       <span class="gb-k">種類</span>
@@ -210,17 +232,23 @@
       <div class="gb-shots">${S.imgs.map((m, i) => `<div class="gb-shot"><img src="${m.url}" alt="スクショ${i + 1}"><button type="button" data-gbdel="${i}" aria-label="スクショ${i + 1}を外す">${svg(ICO.x)}</button></div>`).join("")}
         ${S.imgs.length < IMG_MAX ? `<label class="gb-add">${S.imgBusy ? `<span class="gb-spin" aria-hidden="true"></span>` : svg(ICO.cam)}${S.imgBusy ? "縮めています" : "写真を選ぶ"}<input type="file" id="gbFile" accept="image/*" multiple></label>` : ""}</div>
       <p class="gb-hint">お客様の名前や連絡先が写っていたら、塗りつぶしてから選んでください</p>
+      <label class="gb-k" for="gbVid">動画のURL<span class="gb-opt">あれば（${VID_MAX}本まで）</span></label>
+      <input type="text" class="gb-vid${vid.bad ? " bad" : ""}" id="gbVid" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="1600" placeholder="https://www.loom.com/share/…" value="${esc(d.vid || "")}" aria-describedby="gbVidSt">
+      <div id="gbVidSt" aria-live="polite">${vidSt(vid)}</div>
+      <p class="gb-hint">画面の動きは、録画してURLを貼ると伝わりやすいです（Loom・Dropbox・Googleドライブ・YouTubeの限定公開など）。リンクを知っている人が見られる設定にしてください。お客様の情報が映らないように</p>
       <p class="gb-cheer">ひとことでも大丈夫です。「なんか変かも」も大歓迎。みんなの声で、アプリが毎週よくなります。</p>
       ${S.err ? `<div class="gb-err" role="alert"><p><b>送れませんでした</b><br>${esc(S.err)}<br>書いた文章はこの端末に残しています。</p></div>` : ""}
-      <p class="gb-meta">いっしょに送るもの：アプリの名前・画面・端末とブラウザ・時刻・アプリの版${C.who ? "・表示名" : ""}${S.imgs.length ? "・スクショ" : ""}（パスワードや本名、お客様の情報は書かないでください）</p>
-      <button type="button" class="gb-send" id="gbSend" ${empty || over || S.busy || S.imgBusy ? "disabled" : ""}>${S.busy ? `<span class="gb-spin" aria-hidden="true"></span>送っています…` : `${svg(ICO.send)}運営に送る`}</button>
+      <p class="gb-meta">いっしょに送るもの：アプリの名前・画面・端末とブラウザ・時刻・アプリの版${C.who ? "・表示名" : ""}${S.imgs.length ? "・スクショ" : ""}${vid.urls.length ? "・動画のURL" : ""}（パスワードや本名、お客様の情報は書かないでください）</p>
+      <button type="button" class="gb-send" id="gbSend" ${empty || over || vid.bad || S.busy || S.imgBusy ? "disabled" : ""}>${S.busy ? `<span class="gb-spin" aria-hidden="true"></span>送っています…` : `${svg(ICO.send)}運営に送る`}</button>
     </div>`;
   }
   function input(t) {
-    S.d.text = t.value; save(S.d);
-    const len = t.value.length, over = len > MAX, c = document.getElementById("gbCount"), b = document.getElementById("gbSend");
+    if (t.id === "gbVid") S.d.vid = t.value; else S.d.text = t.value;
+    save(S.d);
+    const vid = vids(S.d.vid), len = lenAll(S.d), over = len > MAX, c = document.getElementById("gbCount"), b = document.getElementById("gbSend"), st = document.getElementById("gbVidSt");
     if (c) { c.textContent = `${len} / ${MAX}`; c.parentElement.classList.toggle("over", over); }
-    if (b && !S.busy) b.disabled = !t.value.trim() || over || S.imgBusy;
+    if (t.id === "gbVid") { if (st) st.innerHTML = vidSt(vid); t.classList.toggle("bad", vid.bad); }
+    if (b && !S.busy) b.disabled = !S.d.text.trim() || over || vid.bad || S.imgBusy;
   }
   const errMsg = e => {
     const m = String(e && e.message || e || "");
@@ -230,7 +258,7 @@
   };
   async function submit() {
     const d = S.d; if (!d || S.busy) return;
-    const text = d.text.trim(); if (!text || d.text.length > MAX) return;
+    const vid = vids(d.vid), text = d.text.trim() + vidText(vid.urls); if (!d.text.trim() || vid.bad || text.length > MAX) return;
     S.busy = true; S.err = ""; save(d); paint();
     try {
       if (demo()) await new Promise(r => setTimeout(r, 500));
@@ -240,12 +268,12 @@
         const ver = (document.querySelector('meta[name="app-version"]') || {}).content || "";
         const r = await fetch(C.endpoint, {method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"},
           body: JSON.stringify({app: C.app, kind: d.kind, screen: d.screen, auto: S.auto, text, cid: d.cid, ver, who, url: location.origin + location.pathname,
-            ua: navigator.userAgent, scr: {w: Math.round(innerWidth), h: Math.round(innerHeight)},
+            ua: navigator.userAgent, ...(vid.urls.length ? {videos: vid.urls} : {}), scr: {w: Math.round(innerWidth), h: Math.round(innerHeight)},
             imgs: S.imgs.map((m, i) => ({name: "shot" + (i + 1) + ".jpg", type: "image/jpeg", b64: m.url.split(",")[1]}))})});
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok) throw new Error(j.error || "ng");
       }
-      S.sent = {kind: d.kind, screen: d.screen, text, n: S.imgs.length}; store(KEY, null); S.d = null; S.imgs = [];
+      S.sent = {kind: d.kind, screen: d.screen, text, n: S.imgs.length, v: vid.urls.length}; store(KEY, null); S.d = null; S.imgs = [];
     } catch (e) { S.err = errMsg(e); }
     S.busy = false; S.restored = false; paint();
   }
@@ -258,7 +286,7 @@
     if (t.hasAttribute("data-gbagain")) { S.sent = null; S.imgs = []; S.d = {text: "", kind: "bug", screen: S.auto, cid: cid()}; paint(); return; }
     if (t.id === "gbSend") submit();
   });
-  document.addEventListener("input", ev => { if (ev.target && ev.target.id === "gbText" && S.d) input(ev.target); });
+  document.addEventListener("input", ev => { if (ev.target && (ev.target.id === "gbText" || ev.target.id === "gbVid") && S.d) input(ev.target); });
   document.addEventListener("change", ev => {
     if (ev.target && ev.target.id === "gbScreen" && S.d) { S.d.screen = ev.target.value; save(S.d); }
     if (ev.target && ev.target.id === "gbFile" && S.d) { S.err = ""; addImgs(ev.target.files); }
