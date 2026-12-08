@@ -159,6 +159,13 @@ details.plan p { margin: 4px 0; }
 .box { border-radius: 10px; padding: 10px 12px; font-size: 13px; }
 .box.info { background: var(--chip); color: var(--ink); }
 .box.warn { background: var(--badbg); color: var(--bad); }
+.box.rebook { margin: 12px 0; border: 1.5px solid var(--line); }
+.box.rebook .tp { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 4px; }
+.box.rebook .x { background: none; border: 0; font-size: 18px; line-height: 1; color: var(--sub); cursor: pointer; padding: 2px 6px; }
+.box.rebook a { display: block; word-break: break-all; margin: 2px 0 8px; color: inherit; font-weight: 700; }
+.box.rebook .row2 { margin: 0; }
+.cnt { font-size: 12px; color: var(--sub); text-align: right; margin-top: 4px; }
+.cnt.near { color: var(--bad); font-weight: 700; }
 .box.y { background: var(--stopbg); color: var(--ink); }
 .box.ok { background: var(--okbg); color: var(--ok); }
 .tag { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 1px 7px; line-height: 1.6; vertical-align: 1px; }
@@ -843,6 +850,7 @@ function renderToday() {
   let h = '<div class="hero"><h2>' + greet() + '、' + esc(name) + 'さん</h2><div class="d">' + esc(md(D.today)) + '</div>' +
     '<div class="nums"><div><small>今日の面談</small><b>' + tRows.filter(r => r.past !== '1').length + '</b><span>件</span></div><div><small>明日の面談</small><b>' + mRows.length + '</b><span>件</span></div>' +
     '<div><small>報告がまだ</small><b>' + need.length + '</b><span>件</span></div></div></div>';
+  h += rebookHtml();   // 日程の取り直しの予約URL（1時間・いちばん上に）
   if (window.LG) h += LG.todayBand();   // LINEの返事まち・きょうの1件だけ・LINEからの依頼（Sales GO!-007）
   h += reassignHtml();   // 振り替えのお願い・判断待ち（2026-11-26）
   h += '<div class="sec-h"><h2>今日の面談</h2><span class="hint">押すと面談の操作へ</span></div>' +
@@ -905,6 +913,7 @@ function renderMeet() {
     h += '<div class="chips">' + ['', ...ms].map(k => '<button type="button" data-fm="' + esc(k) + '" class="' + (FM === k ? 'on' : '') + '">' + (k ? esc(k) : '全員') +
       '<span class="n">' + rowsAll().filter(r => left(r) && (!k || r.member === k)).length + '</span></button>').join('') + '</div>';
   }
+  h += rebookHtml();   // 日程の取り直しの予約URL（1時間）
   h += '<button type="button" class="rules-link" data-rules>📘 日程のルールと使い方を見る ›</button>';
   h += teamHtml();
   const xw = WATCH._ext;
@@ -946,7 +955,7 @@ document.addEventListener('toggle', e => {
 function renderFocus() {
   const r = meetingById(FOCUS);
   const back = FOCUS_FROM === 'line' ? 'LINE のトークにもどる' : FOCUS_FROM === 'today' ? '今日にもどる' : 'もどる';
-  let h = '<div class="focus-bar"><button type="button" class="focus-back" data-focus-back="1"><span aria-hidden="true">‹</span> ' + back + '</button></div>';
+  let h = '<div class="focus-bar"><button type="button" class="focus-back" data-focus-back="1"><span aria-hidden="true">‹</span> ' + back + '</button></div>' + rebookHtml();
   if (r) {
     h += '<div class="focus-h"><span class="ic" aria-hidden="true">📋</span><b>' + custName(r) + ' の面談カード</b>' + tagOf(r) + '</div>' + card(r) +
       '<div class="note">日程の変更・キャンセル・担当の変更・報告は、このカードからそのままできます。</div>';
@@ -1322,6 +1331,7 @@ function askOp(op, id) {
   $('#opYes').onclick = () => { closeSheet(); if (op === 'rebook') sendOp('reschedule', id, '', { rebook: true }); else sendOp(op, id, arg); };   // 取り直しは受け口では reschedule＋rebook
 }
 async function sendOp(op, id, arg, extra) {
+  const r0 = meetingById(id) || {};
   WATCH[id] = { cls: 'wait', text: '受け付けました。実行しています…（数秒〜1分ほど）' }; render();
   const j = await api('op', Object.assign({ client_id: cid('o'), applicant_id: id, op, arg }, extra || {}));
   if (!j.ok) { WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
@@ -1329,8 +1339,36 @@ async function sendOp(op, id, arg, extra) {
   poll(j.id, q => {
     if (q.status === 'timeout') WATCH[id] = { cls: 'ng', text: TIMEOUT_TEXT };
     else WATCH[id] = { cls: q.status === 'done' ? 'ok' : 'ng', text: (q.result_title ? q.result_title + '\n' : '') + (q.result_lines || '') };
+    if (extra && extra.rebook && q.status === 'done') rebookKeep(id, r0, q);   // 予約URLは1時間とっておく（GB-20261208-0011）
     load(true);
   });
+}
+// 日程の取り直しの予約URL（GB-20261208-0011・SAKI「数分で消えて予約URLが分からなくなった」）。
+// 取り直すと面談は一覧から外れるので、カードの結果といっしょに URL も消えていた。出てから1時間は今日・面談の上に出し続ける（再読み込みしても残る）
+const REBOOK_MIN = 60;
+function rebookList() {
+  let a = []; try { a = JSON.parse(ls.get('rebook', '[]')) || []; } catch (e) {}
+  const now = Date.now(), b = a.filter(x => x && x.url && now - x.at < REBOOK_MIN * 60000);
+  if (b.length !== a.length) ls.set('rebook', JSON.stringify(b));
+  return b;
+}
+function rebookKeep(id, r, q) {
+  const m = String(q.result_lines || '').match(/https?:\/\/\S+/); if (!m) return;
+  const url = m[0].replace(/[）)」。、,.]+$/, '');
+  const a = rebookList().filter(x => x.id !== id);
+  a.unshift({ id, name: r.name || '', insta: r.insta || '', url, at: Date.now() });
+  ls.set('rebook', JSON.stringify(a.slice(0, 10)));
+}
+function rebookHtml() {
+  const a = rebookList(); if (!a.length) return '';
+  return a.map(x => {
+    const till = new Date(x.at + REBOOK_MIN * 60000);
+    return '<div class="box info rebook"><div class="tp"><b>📮 日程の取り直し：' + esc(x.name ? x.name + ' さん' : (x.insta ? '@' + x.insta : 'お客様')) + 'の予約URL</b>' +
+      '<button class="x" type="button" data-rebook-del="' + esc(x.id) + '" aria-label="この予約URLの表示を消す">×</button></div>' +
+      '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.url) + '</a>' +
+      '<div class="row2"><button class="go" type="button" data-rebook-copy="' + esc(x.id) + '">予約URLをコピー</button></div>' +
+      '<div class="note">LINE でお客様に送ってください。' + till.getHours() + ':' + p2(till.getMinutes()) + ' まで（1時間）ここに出しています。</div></div>';
+  }).join('');
 }
 const CT_PLANS = { Pro: ['195', '185'], Standard: ['165', '155'], Light: ['125', '115'] };
 function askContract(id) {
@@ -1578,15 +1616,19 @@ function formHtml() {
   // 未成約の理由
   if (s.reason) {
     h += '<div class="q"><div class="qt">' + (REP.f.result.indexOf('検討中') >= 0 ? '決めきれなかった理由' : '未成約の理由') + '</div><div class="opts two">' + LOST.map(x => opt('lost_reason', x, x, '', f.lost_reason === x)).join('') + '</div>' +
-      (f.lost_reason === 'その他' ? '<input type="text" data-f="lost_reason_note" maxlength="200" value="' + esc(f.lost_reason_note || '') + '" placeholder="ひとこと（必須）" style="margin-top:8px">' : '') +
+      (f.lost_reason === 'その他' ? '<input type="text" data-f="lost_reason_note" maxlength="200" value="' + esc(f.lost_reason_note || '') + '" placeholder="ひとこと（必須）" style="margin-top:8px">' + cntHtml('lost_reason_note', f.lost_reason_note) : '') +
       (f.lost_reason === '価格' ? '<div class="note">値引きや支払条件の個別の約束はせず、会社へ引き継いでください。</div>' : '') + '</div>';
   }
-  h += '<div class="q"><div class="qt">次回アクション' + (s.action ? '<small>検討中のときは必須</small>' : '<small>任意</small>') + '</div><input type="text" data-f="next_action" maxlength="300" value="' + esc(f.next_action || '') + '" placeholder="例：金曜に家族と話した結果を聞く"></div>';
-  h += '<div class="q"><div class="qt">振り返り<small>任意・チームに共有されます</small></div><textarea data-f="reflection" maxlength="2000" placeholder="うまくいったこと・次に変えること">' + esc(f.reflection || '') + '</textarea></div>';
+  h += '<div class="q"><div class="qt">次回アクション' + (s.action ? '<small>検討中のときは必須</small>' : '<small>任意</small>') + '</div><input type="text" data-f="next_action" maxlength="300" value="' + esc(f.next_action || '') + '" placeholder="例：金曜に家族と話した結果を聞く">' + cntHtml('next_action', f.next_action) + '</div>';
+  h += '<div class="q"><div class="qt">振り返り<small>任意・チームに共有されます</small></div><textarea data-f="reflection" maxlength="2000" placeholder="うまくいったこと・次に変えること">' + esc(f.reflection || '') + '</textarea>' + cntHtml('reflection', f.reflection) + '</div>';
   h += '<div id="repErrs">' + errsHtml() + '</div>';
   h += '<button class="go" type="button" id="repNext"' + (featOn(m.project) ? '' : ' disabled') + '>確認へ進む</button>';
   return h;
 }
+// 報告の文字数（GB-20261205-0010「報告の文字数教えて下さい」）：書いた数と上限を欄の下に出す
+const CNT_MAX = { next_action: 300, reflection: 2000, lost_reason_note: 200 };
+function cntText(k, v) { const n = [...String(v || '')].length, mx = CNT_MAX[k]; return { t: n + ' / ' + mx + '文字', near: n >= mx * 0.9 }; }
+function cntHtml(k, v) { const c = cntText(k, v); return '<div class="cnt' + (c.near ? ' near' : '') + '" data-cnt="' + k + '">' + c.t + '</div>'; }
 function errsHtml() { return REP && REP.errs.length ? '<div class="box warn" style="margin-bottom:10px"><ul class="errs">' + REP.errs.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul></div>' : ''; }
 function recheck() { if (REP && REP.errs.length) { REP.errs = checkReport(); const b = $('#repErrs'); if (b) b.innerHTML = errsHtml(); } }
 function checkReport() {
@@ -2060,6 +2102,7 @@ function toast(msg, kind, ms) {
 }
 // 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
 const SG_NEWS = [
+  { id: '2026-12-08-rebook-url', date: '12/8', text: '旅キャリの「日程を取り直してもらう」のあとに出る予約URLが、数分で消えてしまうのを直しました。出てから1時間は、今日の画面と面談タブのいちばん上に「📮 日程の取り直し」として出し続けます（コピーのボタンつき・画面を開き直しても残ります）。報告の「次回アクション」「振り返り」の下に、いま何文字か（上限つき）が出るようにもしました。' },
   { id: '2026-12-08-comments', date: '12/8', text: '面談カードにコメント欄ができました。「この方どうなってる？」「進め方を相談したい」を面談ごとに書けます。営業担当のみんなと管理者が見られて、ほかの担当の面談のコメントも面談タブの「💬 ほかの担当の面談のコメント」から見て返せます。書くと Chatwork の担当者グループで相手にお知らせが届きます。' },
   { id: '2026-12-08-left-count', date: '12/8', text: '面談タブの上の数字（すべて・広告・旅キャリ・担当ごと）と、今日の画面の「今日の面談」の数を、これから行う残りの面談だけで数えるようにしました。終わった面談・キャンセルになった面談は入りません。' },
   { id: '2026-12-05-member-keep', date: '12/5', text: '直しました：担当を付け替えた面談が、面談のあと元の担当に戻って画面から消え、報告できなくなることがありました。付け替えた担当のまま残るようにしました。あわせて「⚠ 不具合・要望を送る」で送ると、送った人の名前も運営に届くようになりました（お返事しやすくなります）。' },
@@ -2209,6 +2252,8 @@ document.addEventListener('click', e => {
   const al = t.closest('[data-all]'); if (al) { NUM_ALL = al.dataset.all === '1'; NUM_I = 0; renderNum(); return; }
   const fq = t.closest('[data-faq]'); if (fq) { faqToChat(+fq.dataset.faq); return; }
   const rt = t.closest('[data-retry]'); if (rt) { askBot(+rt.dataset.retry); return; }
+  const rc = t.closest('[data-rebook-copy]'); if (rc) { const x = rebookList().find(v => v.id === rc.dataset.rebookCopy); if (x) copyPay(x.url, '予約URL'); return; }
+  const rd = t.closest('[data-rebook-del]'); if (rd) { ls.set('rebook', JSON.stringify(rebookList().filter(v => v.id !== rd.dataset.rebookDel))); render(); return; }
   const cs = t.closest('[data-cmt-send]'); if (cs) { sendCmt(cs.dataset.cmtSend); return; }   // コメント（2026-11-26 006）
   const cd = t.closest('[data-cmt-del]'); if (cd) { askCmtDel(cd.dataset.cmtDel); return; }
   if (t.closest('.cmt')) return;   // コメント欄の中を押してもカードを閉じない
@@ -2220,6 +2265,7 @@ document.addEventListener('input', e => {
   if (t.dataset.dt != null) DT[t.dataset.dt] = t.value;
   if (t.dataset.cmt != null) { CMTD[t.dataset.cmt] = t.value; if (CMTW[t.dataset.cmt] && CMTW[t.dataset.cmt].cls === 'ng') delete CMTW[t.dataset.cmt]; }   // コメントの書きかけ（006）
   if (t.dataset.f && REP) { REP.f[t.dataset.f] = t.value; saveDraft(); recheck(); }
+  if (t.dataset.f && CNT_MAX[t.dataset.f]) { const b = $('[data-cnt="' + t.dataset.f + '"]'), c = cntText(t.dataset.f, t.value); if (b) { b.textContent = c.t; b.classList.toggle('near', c.near); } }   // 報告の文字数
   if (t.id === 'faqQ') { FAQ_Q = t.value; $('#faqList').innerHTML = faqHtml(); }
   if (t.dataset.sim === 'goal' || t.dataset.sim === 'rate') { SIM[t.dataset.sim] = t.value; const o = $('#simOut'); if (o) o.innerHTML = simOutHtml(); }   // 目標から逆算
 });
