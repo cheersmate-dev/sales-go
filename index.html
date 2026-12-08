@@ -826,7 +826,7 @@ function renderToday() {
   const todo = (D.todo || []).filter(t => !FM || !t.applicant_id || (meetingById(t.applicant_id) || {}).member === FM);
   const name = D.view || (D.user && D.user.name) || '';   // 管理者が担当者の画面を見ているときはその人の名前
   let h = '<div class="hero"><h2>' + greet() + '、' + esc(name) + 'さん</h2><div class="d">' + esc(md(D.today)) + '</div>' +
-    '<div class="nums"><div><small>今日の面談</small><b>' + tRows.length + '</b><span>件</span></div><div><small>明日の面談</small><b>' + mRows.length + '</b><span>件</span></div>' +
+    '<div class="nums"><div><small>今日の面談</small><b>' + tRows.filter(r => r.past !== '1').length + '</b><span>件</span></div><div><small>明日の面談</small><b>' + mRows.length + '</b><span>件</span></div>' +
     '<div><small>報告がまだ</small><b>' + need.length + '</b><span>件</span></div></div></div>';
   if (window.LG) h += LG.todayBand();   // LINEの返事まち・きょうの1件だけ・LINEからの依頼（Sales GO!-007）
   h += reassignHtml();   // 振り替えのお願い・判断待ち（2026-11-26）
@@ -881,13 +881,14 @@ async function sendReassign(id, what) {
 function renderMeet() {
   if (FOCUS) { renderFocus(); return; }
   const all = rowsVis();
-  const cnt = p => all.filter(r => !p || r.project === p).length;
+  const left = r => r.past !== '1';   // 上の数字は残っている面談だけ（終わった・キャンセルは数えない・Sales GO!-035）
+  const cnt = p => all.filter(r => left(r) && (!p || r.project === p)).length;
   let h = '<div class="chips">' + [['', 'すべて'], ['広告', '広告'], ['旅キャリ', '旅キャリ']].map(([k, l]) =>
     '<button type="button" data-fp="' + k + '" class="' + (FP === k ? 'on' : '') + '">' + l + '<span class="n">' + cnt(k) + '</span></button>').join('') + '</div>';
   if (isAdmin()) {
     const ms = D.members || [];
     h += '<div class="chips">' + ['', ...ms].map(k => '<button type="button" data-fm="' + esc(k) + '" class="' + (FM === k ? 'on' : '') + '">' + (k ? esc(k) : '全員') +
-      '<span class="n">' + rowsAll().filter(r => !k || r.member === k).length + '</span></button>').join('') + '</div>';
+      '<span class="n">' + rowsAll().filter(r => left(r) && (!k || r.member === k)).length + '</span></button>').join('') + '</div>';
   }
   h += '<button type="button" class="rules-link" data-rules>📘 日程のルールと使い方を見る ›</button>';
   const xw = WATCH._ext;
@@ -1942,6 +1943,7 @@ function toast(msg, kind, ms) {
 }
 // 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
 const SG_NEWS = [
+  { id: '2026-12-08-left-count', date: '12/8', text: '面談タブの上の数字（すべて・広告・旅キャリ・担当ごと）と、今日の画面の「今日の面談」の数を、これから行う残りの面談だけで数えるようにしました。終わった面談・キャンセルになった面談は入りません。' },
   { id: '2026-12-05-member-keep', date: '12/5', text: '直しました：担当を付け替えた面談が、面談のあと元の担当に戻って画面から消え、報告できなくなることがありました。付け替えた担当のまま残るようにしました。あわせて「⚠ 不具合・要望を送る」で送ると、送った人の名前も運営に届くようになりました（お返事しやすくなります）。' },
   { id: '2026-12-05-review-dest', date: '12/5', text: '面談の振り返りの送り先が分かれました。旅キャリ → Discord の営業振り返り、広告 → Chatwork の広告マーケチーム（どちらも Notion のセールス振り返りにも残ります）。報告の画面に出る送り先の表示も合わせました。' },
   { id: '2026-12-04-mute-tabi', date: '12/4', text: '旅キャリの一次面談でも「このお客様への自動の連絡を止める」が押せるようになりました。押すと、そのお客様への旅キャリのリマインドが止まります（お客様へは何も送りません）。「リマインドを再開する」で戻せます。' },
