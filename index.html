@@ -597,7 +597,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 <div class="toast" id="toast" role="status"></div>
 
 <!-- 不具合・要望を送る（go-bug.js・GO!シリーズ全体-003）：右下の Bot の中に1行。受け口（GO!不具合の受け口・版1）→ 台帳＋Chatwork 454273028 -->
-<script>window.GO_BUG = {app: "Sales GO!", endpoint: "https://script.google.com/macros/s/AKfycbwphBCEwJefng41Ptz8Xf45S4oKiHKMnH0ji-2kUpqeddO3uapADVSIkrrLHB2EIo0/exec", fab: false, screens: ["今日","面談","LINE","報告","数字","資料", "ログイン・ひらけない"], who: () => { const u = (typeof D !== "undefined" && D && D.user) || {}; const n = u.name || u.member || "ログイン前"; return n + (u.role === "admin" ? "（管理者）" : "") + (typeof D !== "undefined" && D && D.view ? "・" + D.view + "さんの画面" : ""); }, beforeOpen: () => { try { closeSheet(); } catch (e) {} }};</script>
+<script>window.GO_BUG = {app: "Sales GO!", endpoint: "https://script.google.com/macros/s/AKfycbwphBCEwJefng41Ptz8Xf45S4oKiHKMnH0ji-2kUpqeddO3uapADVSIkrrLHB2EIo0/exec", fab: false, vfile: {url: "https://sales-go-relay.cheersgo-b32ae6.workers.dev/fbv", key: () => (typeof KEY !== "undefined" ? KEY : "")}, screens: ["今日","面談","LINE","報告","数字","資料", "ログイン・ひらけない"], who: () => { const u = (typeof D !== "undefined" && D && D.user) || {}; const n = u.name || u.member || "ログイン前"; return n + (u.role === "admin" ? "（管理者）" : "") + (typeof D !== "undefined" && D && D.view ? "・" + D.view + "さんの画面" : ""); }, beforeOpen: () => { try { closeSheet(); } catch (e) {} }};</script>
 <script src="go-bug.js"></script>
 <script>window.GO_MOTION = { dark: "auto" };   // 小さな動き16選の第1段（GO!シリーズ全体-011）</script>
 <script src="go-motion.js"></script>
