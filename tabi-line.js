@@ -6,7 +6,7 @@
 // 公開リポジトリなので、データも秘密の値もここに書かない。index.html の esc・api・hm などを使う。
 (function () {
   'use strict';
-  const TL = { src: 'ad', D: null, err: '', loading: false, sel: '', showing: false, listY: 0, fil: 'all', sending: {}, res: {}, asking: {}, jst: null, sent: {} };
+  const TL = { src: 'ad', D: null, err: '', loading: false, sel: '', showing: false, listY: 0, fil: 'all', sending: {}, res: {}, asking: {}, jst: null, dup: null, sent: {} };
   const STAGES = ['友だち', '一次予約', '一次面談', '二次面談', '成約'];
   const KEY = 'sgo_tl_src';
   try { if (sessionStorage.getItem(KEY) === 'tabi') TL.src = 'tabi'; } catch (e) {}
@@ -98,7 +98,8 @@
     const f = t.fid, r = TL.res[f];
     let h = '<section class="tl-act" aria-label="返信">';
     if (TL.sending[f]) return h + '<div class="result wait" aria-live="polite">送っています…（数秒〜1分ほど）。送れなかったときは、ここに赤で理由が出ます</div></section>';
-    if (r) h += '<div class="result ' + (r.ok ? 'ok' : 'ng') + '" role="' + (r.ok ? 'status' : 'alert') + '">' + (r.ok ? '✓ ' : '⚠️ ') + '<b>' + esc(r.title) + '</b>' + (r.lines ? '\n' + esc(r.lines) : '') + '</div>';
+    if (r) h += '<div class="result ' + (r.ok ? 'ok' : 'ng') + '" role="' + (r.ok ? 'status' : 'alert') + '">' + (r.ok ? '✓ ' : '⚠️ ') + '<b>' + esc(r.title) + '</b>' + (r.lines ? '\n' + esc(r.lines) : '') + '</div>' +
+      (!r.ok && TL.dup && TL.dup.fid === f ? '<div class="lg-btns"><button type="button" class="go" data-tl-dup="go">トークを確かめたので送る</button></div>' : '');   // 二重送信の止めのあと、人が確かめて送る（Sales GO!-047）
     if (TL.jst && TL.jst.fid === f) return h + jstBox() + '</section>';
     if (t.auto_note) h += '<div class="box y tl-auto" role="note">⏰ ' + esc(t.auto_note) + '<small>注意だけです。このまま押しても送れます</small></div>';
     if (t.flag === 'wait' && t.draft_text) {
@@ -144,13 +145,13 @@
     decide(t.fid, c, text, false);
   }
   function dropWait(fid) { TL.sent[fid] = (TL.sent[fid] || []).filter(m => m.st !== 'wait'); }
-  async function decide(fid, choice, text, ackJst) {
+  async function decide(fid, choice, text, ackJst, ackDup) {
     const t = th(fid); if (!t || TL.sending[fid]) return;
     const sends = choice !== 'skip';
-    TL.jst = null; delete TL.res[fid];
+    TL.jst = null; TL.dup = null; delete TL.res[fid];
     if (sends) { TL.sending[fid] = 1; (TL.sent[fid] = TL.sent[fid] || []).push({ dir: 'out', at: stamp(new Date()), text, kind: 'text', st: 'wait' }); }
     LG.view();
-    const j = await api('tabi_line_decide', { client_id: cid('tl'), fid, choice, draft_id: t.draft_id || '', text: choice === 'send' ? '' : text, ack_jst: !!ackJst });
+    const j = await api('tabi_line_decide', { client_id: cid('tl'), fid, choice, draft_id: t.draft_id || '', text: choice === 'send' ? '' : text, ack_jst: !!ackJst, ack_dup: !!ackDup });
     if (!j || !j.ok) {   // 受け付けられなかった：赤で理由を出し、書いた文は直接返信の欄に戻す
       delete TL.sending[fid]; dropWait(fid);
       TL.res[fid] = { ok: false, title: '送れませんでした', lines: errMsg(j || {}) };
@@ -165,6 +166,7 @@
       TL.res[fid] = { ok, title: q.status === 'timeout' ? '結果が返ってきません' : (q.result_title || (ok ? '送りました' : '送れませんでした')), lines: why };
       (TL.sent[fid] || []).forEach(m => { if (m.st === 'wait') m.st = ok ? 'ok' : 'ng'; });
       if (ok) [t, th(fid)].forEach(x => { if (x) x.flag = 'done'; });
+      else if (!ackDup && /二重に送らない/.test(q.result_title || '')) TL.dup = { fid, choice, text, ackJst };
       else if (choice === 'direct') setTimeout(() => { const d = document.getElementById('tlDirect'); if (d && !d.value) d.value = text; }, 0);
       if (!ok) toast(TL.res[fid].title + (why ? '（' + why.split('\n')[0] + '）' : ''));
       if (TAB === 'line') LG.view();
@@ -205,6 +207,7 @@
     if (op) { if (!TL.showing) TL.listY = window.scrollY; TL.sel = op.dataset.tlOpen; TL.showing = true; TL.jst = null; if (window.LG) LG.view(); window.scrollTo(0, 0); return true; }
     const fl = t.closest('[data-tl-fil]'); if (fl) { TL.fil = fl.dataset.tlFil === 'wait' ? 'wait' : 'all'; LG.view(); return true; }
     const ac = t.closest('[data-tl-act]'); if (ac) { press(ac.dataset.tlAct); return true; }
+    if (t.closest('[data-tl-dup]')) { const d = TL.dup; if (d) decide(d.fid, d.choice, d.text, d.ackJst, true); return true; }
     const jb = t.closest('[data-tl-jst]'); if (jb) { const j = TL.jst; if (!j) return true; if (jb.dataset.tlJst === 'go') decide(j.fid, j.choice, j.text, true); else { TL.jst = null; LG.view(); const d = document.getElementById(j.choice === 'direct' ? 'tlDirect' : 'tlDraft'); if (d) { d.value = j.text; d.focus(); } } return true; }
     if (t.closest('[data-tl-ask]')) { const v = ((document.getElementById('tlAsk') || {}).value || '').trim(); if (!v) { nudge('#tlAsk', 'AIへの指示を書いてください'); return true; } ask(v); return true; }
     if (t.closest('[data-tl-back]')) { TL.showing = false; if (window.LG) LG.view(); window.scrollTo(0, TL.listY || 0); return true; }

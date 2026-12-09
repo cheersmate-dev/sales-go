@@ -347,3 +347,5 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .lg-b.tl-wait { opacity: .6; }
 .lg-b.tl-ng p { outline: 2px solid var(--bad); }
 .tl-nodraft { margin: 0; }
+/* 二重送信の止めのあと「トークを確かめたので送る」（Sales GO!-047）：1行いっぱいに */
+.lg-btns .go[data-lg-dup], .lg-btns .go[data-tl-dup] { grid-column: 1 / -1; }

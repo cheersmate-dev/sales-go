@@ -5,7 +5,7 @@
 // index.html のあとで呼ばれる関数だけを置く（D・api・esc などは index.html のもの）。
 (function () {
   'use strict';
-  const LG = { more: {}, asking: {}, D: null, sub: 'talk', sel: '', fil: 'all', showing: false, err: '', loading: false, late: {}, refused: {}, edit: '', pend: {}, busy: '' };
+  const LG = { more: {}, asking: {}, D: null, sub: 'talk', sel: '', fil: 'all', showing: false, err: '', loading: false, late: {}, refused: {}, dup: {}, edit: '', pend: {}, busy: '' };
   const FLAG = { ai: 'AIの案', guard: '送る前に確認', human: '人が見る', hand: '任された', auto: '自動で返した', none: '返事不要', done: '対応済み' };
   const WAIT = { ai: 1, guard: 1, human: 1, hand: 1 };
   const FILTERS = [['all', 'すべて'], ['wait', '返事まち'], ['ai', 'AIの案'], ['guard', '送る前に確認'], ['human', '人が見る'], ['done', '済み']];
@@ -246,16 +246,24 @@
     return h;
   }
 
+  // 送れなかった理由。二重送信の止めなら「確かめたので送る」（Sales GO!-047：自動の配信を返事とまちがえて止めた件のあと、人が確かめて送れる道）
+  function refBox(fid) {
+    if (!LG.refused[fid]) return '';
+    const d = LG.dup[fid];
+    return '<div class="box ng lg-refused">⚠️ 送れませんでした：' + esc(LG.refused[fid]) +
+      (d && canSend() ? '<div class="lg-btns"><button type="button" class="go" data-lg-dup="' + esc(fid) + '">トークを確かめたので送る</button></div>' : '') + '</div>';
+  }
+
   function viewDraft(t) {
     const sent = sentPend(t.fid);   // 送ったばかりで、トークの書き直しを待っている間はボタンを出さない（二重に送らない）
     if (t.sending || sent) { const nx = waiting().find(x => x.fid !== t.fid && !sentPend(x.fid));   // 送ったあとはこの方のトークのまま。次へは自分で（Sales GO!-016）
       return (t.sending ? (sentPend(t.fid) ? '<div class="result wait">送っています…（数秒〜1分ほど）。上のトークに先に出しています。送れなかったときは、ここと吹き出しに赤で理由が出ます</div>' : '<div class="result wait">処理中です…（数秒〜1分ほど）</div>')
         : '<div class="result ok">送りました。トークの更新を待っています（1〜2分）</div>') +
         (nx ? '<button type="button" class="go second lg-next" data-lg-open="' + esc(nx.fid) + '">次の返事まち（' + esc(name(nx)) + '）へ <span aria-hidden="true">›</span></button>' : ''); }
-    const ref0 = LG.refused[t.fid] ? '<div class="box ng lg-refused">⚠️ 送れませんでした：' + esc(LG.refused[t.fid]) + '</div>' : '';
+    const ref0 = refBox(t.fid);
     if (t.flag === 'done' || t.flag === 'auto' || t.flag === 'none') return ref0 + '<div class="box ok">' + esc(t.done_note || FLAG[t.flag]) + '</div>';
-    if (!t.draft_id) return t.flag === 'hand' ? '<div class="box y">' + esc(t.done_note || '担当に任されました') + '。UTAGE のトークで返すか、下の直接返信から</div>'
-      : '<div class="box y lg-noai">AIの案はまだありません。新しい連絡には、AIが作戦と返事の案を考えて1〜2分で出します。いますぐなら下の「AIに指示」へ。返事が要らなければ「対応完了」へ</div>' + askBox(t) + doneBtn(t);
+    if (!t.draft_id) return ref0 + (t.flag === 'hand' ? '<div class="box y">' + esc(t.done_note || '担当に任されました') + '。UTAGE のトークで返すか、下の直接返信から</div>'
+      : '<div class="box y lg-noai">AIの案はまだありません。新しい連絡には、AIが作戦と返事の案を考えて1〜2分で出します。いますぐなら下の「AIに指示」へ。返事が要らなければ「対応完了」へ</div>' + askBox(t) + doneBtn(t));
     const hole = String(t.draft_text || '').indexOf('【ここに') >= 0;   // 分からない所は【ここに…】の穴。うめてから送る（Sales GO!-018）
     const lv = +t.draft_lv || 1;
     const head = '<div class="r1"><span class="lg-chip f-ai">AIの案</span><b>スキル「' + esc(t.draft_skill) + '」</b><span class="lg-lv l' + lv + '">Lv' + lv + ' ' + LV[lv] + '</span></div>';
@@ -264,7 +272,7 @@
     const ta = plan + '<textarea id="lgDraft" rows="5" aria-label="返信の案"' + (canSend() ? '' : ' readonly') + '>' + esc(LG.late[t.fid] ? withLate(t.draft_text) : t.draft_text) + '</textarea>' +
       (hole && canSend() ? '<div class="hint lg-hole">【ここに…】の所をうめてから「直して送る」で送ってください（そのままでは送れません）</div>' : '');
     if (!canSend()) return '<section class="lg-draft">' + head + ta + '<div class="hint">見るだけの段なので、ボタンはまだ出ません</div></section>';
-    const ref = LG.refused[t.fid] ? '<div class="box ng lg-refused">⚠️ 送れませんでした：' + esc(LG.refused[t.fid]) + '</div>' : '';
+    const ref = ref0;
 
     return '<section class="lg-draft">' + ref + (canSend() && (t.flag === 'guard' || lateWhy(t)) ? '<div class="hint lg-latebox">⏰ ' + esc(t.flag === 'guard' ? (t.guard_why || '時間がたっています') : lateWhy(t)) + '。おわびを入れたいときは、案を直して「直して送る」へ（そのままでも送れます）</div>' : '') + head + ta +
       '<div class="lg-btns"><button type="button" class="go" data-lg-act="send" data-fid="' + esc(t.fid) + '"' + (LG.late[t.fid] || hole ? ' hidden' : '') + '>このまま送る</button>' +
@@ -493,7 +501,8 @@
         x.sending = ''; x.flag = q.status === 'done' ? (choice === 'hand' ? 'hand' : 'done') : x.flag;
         x.done_note = (q.result_title || '') + (q.result_lines ? '：' + q.result_lines : '');
       });
-      if (sends) { if (q.status === 'done') delete LG.refused[fid]; else LG.refused[fid] = (q.result_title || '送れませんでした') + (q.result_lines ? '：' + q.result_lines : ''); }
+      if (sends) { if (q.status === 'done') delete LG.refused[fid]; else LG.refused[fid] = (q.result_title || '送れませんでした') + (q.result_lines ? '：' + q.result_lines : '');
+        if (q.status !== 'done' && /二重に送らない/.test(q.result_title || '') && !(extra && extra.ack_dup)) LG.dup[fid] = { choice, text: text || '', extra: extra || null }; else delete LG.dup[fid]; }
       if (p) { if (q.status === 'done') { pendSet(fid, p.id, { st: 'ok' }); syncSoon(); } else pendSet(fid, p.id, { st: 'ng', why: (q.result_title || '送れませんでした') + (q.result_lines ? '（' + q.result_lines + '）' : '') }); }
       if (q.status !== 'done') toast((q.result_title || '送れませんでした') + (q.result_lines ? '（' + q.result_lines + '）' : ''));
       if (TAB === 'line') view(); syncTab();
@@ -550,6 +559,8 @@
       });
       return true;
     }
+    const du = t.closest('[data-lg-dup]');
+    if (du) { const fid = du.dataset.lgDup, d = LG.dup[fid]; if (!d) return true; delete LG.dup[fid]; decide(fid, d.choice, d.text, Object.assign({}, d.extra || {}, { ack_dup: true })); return true; }
     const dr = t.closest('[data-lg-direct]');
     if (dr) { const v = (document.getElementById('lgDirect') || {}).value || ''; if (!v.trim()) { nudge('#lgDirect', '送る文を書いてください'); return true; } decide(dr.dataset.lgDirect, 'direct', v); return true; }
     const ac = t.closest('[data-lg-act]');
