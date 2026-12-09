@@ -673,6 +673,8 @@ const OPS = {
   member: ['担当を変える', []],
   rebook: ['日程を取り直してもらう', ['UTAGE（旅キャリ側）のいまの予約を「キャンセル（連絡あり）」にします（お客様への自動の連絡はなし）', '旅キャリのチャンネルに日程変更（取り直し）を知らせます。新しい日時は空で、名前は LINE の表示名です',
     '終わったら予約URLが出るので、担当から LINE でお客様に送って、新しい日時を取り直してもらってください', '取り直しの予約が入ると #登録速報 に【日程変更】が自動で出ます（この画面からは二度知らせません）']],
+  rebook_auto: ['日程を取り直してもらう（予約URLを自動で送る）', ['UTAGE（旅キャリ側）のいまの予約を「キャンセル（連絡あり）」にします（UTAGE からのキャンセルの連絡はなし）', '旅キャリのチャンネルに日程変更（取り直し）を知らせます。新しい日時は空で、名前は LINE の表示名です',
+    '済んだら、下の文を旅キャリ公式LINEからお客様へ1通だけ送ります（◯◯ はお名前に入れかわります）', '取り直しの予約が入ると #登録速報 に【日程変更】が自動で出ます（この画面からは二度知らせません）']],
   resched_wait: ['日程変更待ちにする（報告しない）', ['この面談を「📅 日程変更待ち」にして、報告を求めないようにします', 'リマインドを止めます', '期限は今から3日。過ぎても決まらなければ Chatwork でお知らせします', 'お客様が変更リンクで選び直したら自動で外れます。日時を決めたら「手動で日程変更した」を押してください', 'お客様へは何も送りません']],
   ext_move: ['登録の日時を変える', ['一覧・顧客マスター・カレンダーの日時を新しい日時に直します', 'Zoom の案内を新しい日時に組み直します', '日時が変わったお知らせは送りません（担当から伝えてください）']],
   ext_cancel: ['登録を取り消す', ['一覧から外します', 'カレンダーの予定は消さずに【キャンセル】と表示します', 'まだ届いていない自動の案内を止めます', '取り消しのお知らせは送りません（担当から伝えてください）']]
@@ -1187,8 +1189,15 @@ function card(r) {
     const t2w = !!(D.features && (D.features.op_tabi2_write === true || D.features.op_tabi2_write === 'on'));   // 二次面談の書き込み（段3・Mac mini の second_write と合わせて入れる）
     const two = r.kind === 'tabi2', rebook = !two && String(r.tabi_ops).split(',').indexOf('rebook') >= 0;   // 一次の取り直し（段3・SGO_FEATURES の tabi_rebook のときだけ）
     const rr = !two && tabiRemindOn();   // 日程変更用のリマインド（2026-12-07・SGO_FEATURES の tabi_remind のときだけ）：新しい日時で Zoom 入りの案内が自動で届く
-    const rebookBlock = '<button class="go' + (rr ? ' second' : '') + '" type="button" data-op="rebook"' + dis + '>日程を取り直してもらう</button>' +
-      '<div class="note">いまの予約を「キャンセル（連絡あり）」にして、旅キャリのチャンネルに日程変更を知らせます。新しい日時は、お客様に予約URLから取り直してもらいます（予約URLは終わったあとに出ます。LINE で送ってください）。お客様へは自動では何も送りません。</div>';
+    const rs = rebookSendOn();   // 予約URLの送り方を選べる（Sales GO!-045・2026-12-09 営業MTG）：自分で送る／決まった文で自動で送る
+    const rebookBlock = rs
+      ? '<div class="note" style="margin:0 0 6px">いまの予約を「キャンセル（連絡あり）」にして、旅キャリのチャンネルに日程変更を知らせます。新しい日時は、お客様に予約URLから取り直してもらいます。予約URLの送り方を選んでください。</div>' +
+        '<button class="go' + (rr ? ' second' : '') + '" type="button" data-op="rebook_auto"' + dis + '>日程を取り直してもらう（予約URLを自動で送る）</button>' +
+        '<div class="note">決まった文と予約URLを、旅キャリ公式LINEから1通だけ自動で送ります。「カレンダーから選び直してください」で済むときに。</div>' +
+        '<button class="go second" type="button" data-op="rebook"' + dis + '>日程を取り直してもらう（予約URLは自分で送る）</button>' +
+        '<div class="note">お客様へは自動では何も送りません。終わったら予約URLが出るので、相手の話に合わせた文といっしょに LINE で送ってください。</div>'
+      : '<button class="go' + (rr ? ' second' : '') + '" type="button" data-op="rebook"' + dis + '>日程を取り直してもらう</button>' +
+        '<div class="note">いまの予約を「キャンセル（連絡あり）」にして、旅キャリのチャンネルに日程変更を知らせます。新しい日時は、お客様に予約URLから取り直してもらいます（予約URLは終わったあとに出ます。LINE で送ってください）。お客様へは自動では何も送りません。</div>';
     if (rebook && !rr) h += '<div class="act"><h3>面談の日時が変わったとき</h3>' + rebookBlock + '</div>';
     else h += '<div class="act"><h3>' + (two ? '二次面談の日時が変わったとき' : '面談の日時が変わったとき') + '</h3><input type="datetime-local" step="900" data-dt="' + esc(id) + '" value="' + esc(DT[id] || '') + '">' +
       '<button class="go" type="button" data-op="reschedule"' + dis + '>日程変更した</button>' +
@@ -1248,6 +1257,11 @@ function card(r) {
 const DT = {}, MB = {};   // 入力途中の日時・担当（描き直しても消さない）
 // 旅キャリの日程変更用のリマインド（2026-12-07）：受け口の SGO_FEATURES に tabi_remind を入れたときだけ、説明を「自動で届く」に変える
 function tabiRemindOn() { const f = (D && D.features) || {}; return f.tabi_remind === 'on' || f.tabi_remind === true; }
+// 旅キャリの取り直しで予約URLを決まった文で自動で送るボタンを出すか（Sales GO!-045・受け口の SGO_FEATURES の tabi_rebook_send のときだけ）
+function rebookSendOn() { const f = (D && D.features) || {}; return f.tabi_rebook_send === 'on' || f.tabi_rebook_send === true; }
+// 自動で送る文（受付役の sgo_tabi_ops.REBOOK_TEXT と同じ文。変えるときは両方）
+const REBOOK_TEXT = '◯◯さん\n日程変更のご連絡ありがとうございます😊\nお手数ですが、こちらのカレンダーから、ご都合のよい日時を選び直してください。\nhttps://utage-system.com/event/hmOZdUzYacxi/register\n※前のご予約はこちらで取り消してあります。';
+const REBOOK_SENT_MARK = 'LINE で予約URLを送りました';   // 受付役の結果にこの言葉があれば、予約URLを手で送らなくてよい
 
 // ---- 日程変更待ち・ヒアリング期限・全員の空き（2026-11-26 SHUHEY） ----
 function leftText(s) {
@@ -1335,9 +1349,10 @@ function askOp(op, id) {
       ['お客様の LINE へ「担当変更のお知らせ」が自動で届きます', cur + ' の Zoom の案内は止め、' + nm + ' の案内に切り替えます', '一覧・顧客マスター・カレンダーの担当を ' + nm + ' に直します',
         'UTAGE の予約の担当は ' + cur + ' のまま残ります（UTAGE の仕組み上、変えられないため）', ns ? '日時も変えます' : '日時はそのままです'];
   }
-  openSheet('<h3>' + esc(OPS[op][0]) + '</h3><div class="note" style="margin:0 0 4px">' + esc(whoText) + '</div><ul class="items">' + items.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>' +
-    '<div class="row2"><button class="go second" type="button" data-close>やめる</button><button class="go" type="button" id="opYes">実行する</button></div>');
-  $('#opYes').onclick = () => { closeSheet(); if (op === 'rebook') sendOp('reschedule', id, '', { rebook: true }); else sendOp(op, id, arg); };   // 取り直しは受け口では reschedule＋rebook
+  const preview = op === 'rebook_auto' ? '<div class="box info" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:8px 0">' + esc(REBOOK_TEXT) + '</div>' : '';
+  openSheet('<h3>' + esc(OPS[op][0]) + '</h3><div class="note" style="margin:0 0 4px">' + esc(whoText) + '</div><ul class="items">' + items.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>' + preview +
+    '<div class="row2"><button class="go second" type="button" data-close>やめる</button><button class="go" type="button" id="opYes">' + (op === 'rebook_auto' ? '実行して送る' : '実行する') + '</button></div>');
+  $('#opYes').onclick = () => { closeSheet(); if (op === 'rebook' || op === 'rebook_auto') sendOp('reschedule', id, '', { rebook: true, send: op === 'rebook_auto' ? 'auto' : 'self' }); else sendOp(op, id, arg); };   // 取り直しは受け口では reschedule＋rebook（send＝予約URLの送り方）
 }
 async function sendOp(op, id, arg, extra) {
   const r0 = meetingById(id) || {};
@@ -1348,7 +1363,7 @@ async function sendOp(op, id, arg, extra) {
   poll(j.id, q => {
     if (q.status === 'timeout') WATCH[id] = { cls: 'ng', text: TIMEOUT_TEXT };
     else WATCH[id] = { cls: q.status === 'done' ? 'ok' : 'ng', text: (q.result_title ? q.result_title + '\n' : '') + (q.result_lines || '') };
-    if (extra && extra.rebook && q.status === 'done') rebookKeep(id, r0, q);   // 予約URLは1時間とっておく（GB-20261208-0011）
+    if (extra && extra.rebook && q.status === 'done' && String(q.result_lines || '').indexOf(REBOOK_SENT_MARK) < 0) rebookKeep(id, r0, q);   // 自動で送れたときは出さない（送れなかったら出す）   // 予約URLは1時間とっておく（GB-20261208-0011）
     load(true);
   });
 }
@@ -1936,6 +1951,7 @@ const RULES = [
     '<li>選び直して担当が変わったら、前の担当と新しい担当の両方に Chatwork でお知らせが届きます。Zoomも自動で切り替わります。</li>' +
     '<li>お客様と<b>自分で日時を決めた</b>ときは「手動で日程変更した」か「全員の空きから選ぶ」。お客様には何も送らないので、<b>新しい日時は自分で伝えてください</b>。</li>' +
     '<li>決め直している途中は「日程変更待ちにする」。期限は<b>3日</b>。過ぎても決まらなければ Chatwork でお知らせします。</li>' +
+    '<!--rebook-rule-->' +   // 旅キャリの取り直しの送り方（Sales GO!-045）。スイッチを見てから出すので、描くときに入れる
     '<li>面談が終わったあとの日程の相談は、自動返信しません。担当に Chatwork で届くので、返事をして2回目を登録してください。</li>' +
     '<li>旅キャリの2回目は<b>同じ担当</b>。担当の都合で1週間以上あくときは、べつの担当にかえます。</li>' +
     '<li>報酬は、<b>実際に面談した人</b>につきます。</li>' +
@@ -1997,7 +2013,8 @@ const RULES_CASES = [
 function rulesHtml() {
   let h = '<div id="rules"><div class="rules-top"><h2>📘 日程のルールと使い方</h2><div style="font-size:12.5px;opacity:.85;margin-bottom:6px">まずはこの4つだけ覚えればOK</div><ol>' +
     RULES_TOP.map(s => '<li>' + s + '</li>').join('') + '</ol></div>';
-  h += RULES.map(([t, a]) => '<details class="rule"><summary>' + t + '</summary><div class="a">' + a + '</div></details>').join('');
+  const rebookRule = rebookSendOn() ? '<li><b>旅キャリの一次面談</b>で「日にちを変えたい」と来たら「日程を取り直してもらう」。予約URLは<b>自動で送る</b>（決まった文で1通）か<b>自分で送る</b>（相手の話に合わせて書く）を選べます。</li>' : '';
+  h += RULES.map(([t, a]) => '<details class="rule"><summary>' + t + '</summary><div class="a">' + a.replace('<!--rebook-rule-->', rebookRule) + '</div></details>').join('');
   h += '<details class="rule"><summary>🔘 ボタンの早見表（お客様に届く？）</summary><div class="a"><table class="btab"><tr><th>ボタン</th><th>こんなとき</th><th>お客様へ</th></tr>' +
     RULES_BTN.map(([b, w, c, n]) => '<tr><td>' + esc(b) + '</td><td>' + esc(w) + '<div class="note" style="margin:2px 0 0">' + esc(n) + '</div></td><td>' +
       (c === true ? '<span class="yes">届く</span>' : c === false ? '<span class="no">届かない</span><div class="note" style="margin:2px 0 0">自分で伝える</div>' : '担当が変わるときだけ') + '</td></tr>').join('') + '</table></div></details>';
@@ -2372,7 +2389,7 @@ function demoData() {
     ok: true, now: stamp(now), today: ymd(now),
     user: { name: me, role: DEMO_ADMIN ? 'admin' : 'member', member: mine },
     members: DEMO_ADMIN ? ['MIKA', 'RYO', 'NAO', 'KEN'] : ['MIKA', 'RYO', 'NAO', 'KEN'],
-    features: { report_ad: 'on', report_tabi: 'on', hearing: 'on', hearing_text: 'A', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', report_once: params.get('once') === '1', op_tabi2_write: params.get('t2w') === '1', tabi_remind: params.get('rr') === '1' ? 'on' : '',   // ?rr=1 旅キャリの日程変更用リマインド（2026-12-07）   // 見本：?once=1 報告は1回だけ／?t2w=1 二次面談の書き込み（段3）
+    features: { report_ad: 'on', report_tabi: 'on', hearing: 'on', hearing_text: 'A', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', report_once: params.get('once') === '1', op_tabi2_write: params.get('t2w') === '1', tabi_remind: params.get('rr') === '1' ? 'on' : '', tabi_rebook_send: params.get('rs') === '1' ? 'on' : '',   // ?rs=1 取り直しの予約URLを自動で送る（Sales GO!-045）   // ?rr=1 旅キャリの日程変更用リマインド（2026-12-07）   // 見本：?once=1 報告は1回だけ／?t2w=1 二次面談の書き込み（段3）
       line_go: 'send', case_ask: 'on', ...(params.get('tl') === '1' ? { tabi_line: 'read' } : params.get('tl') === '2' ? { tabi_line: 'send' } : {}) },   // 旅キャリの LINE（Sales GO!-026）は ?tl=1（見るだけ）／?tl=2（返信ボタン）のときだけ
     meta: { list_updated_at: at(0, now.getHours(), Math.floor(now.getMinutes() / 10) * 10), tabi_updated_at: '', stale: '' },
     meetings, team_comments: team, busy: { KAZUKI: [at(1, 12, 0)], YUSUKE: [], HIROE: [at(1, 13, 0)], SAKI: [], YURIE: [at(1, 12, 0)], SHUHEY: [] }, priority: [['KAZUKI', 'YUSUKE', 'HIROE'], ['SAKI', 'YURIE'], ['SHUHEY']],
@@ -2455,7 +2472,7 @@ function demoApi(action, body) {
     r.comments_unread = 0; (r.comments || []).forEach(c => { c._new = false; });
     return Promise.resolve({ ok: true, comments: JSON.parse(JSON.stringify(r.comments || [])), unread: 0 });
   }
-  if (action === 'op') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'op', op: body.rebook ? 'rebook' : body.op, aid: body.applicant_id, arg: body.arg }; return Promise.resolve({ ok: true, id }); }
+  if (action === 'op') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'op', op: body.rebook ? (body.send === 'auto' ? 'rebook_auto' : 'rebook') : body.op, aid: body.applicant_id, arg: body.arg }; return Promise.resolve({ ok: true, id }); }
   if (action === 'hearing') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'hearing' }; return Promise.resolve({ ok: true, id }); }   // Sales GO!-038
   if (action === 'ask') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'ask', q: body.q }; return Promise.resolve({ ok: true, id }); }
   if (action === 'status' || action === 'cancel') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'status' }; return Promise.resolve({ ok: true, id }); }
@@ -2477,6 +2494,11 @@ function demoApi(action, body) {
       if (r && q.op === 'reschedule') {   // 受け口と同じ形：start は UTAGE の日時のまま、manual_new_start に新しい日時（過ぎた予約も時刻前に戻る）
         r.manual_new_start = q.arg; r.past = ''; r.reminder = 'on'; r.reminder_text = r.project === '旅キャリ' ? (tabiRemindOn() && r.kind === 'tabi1' ? '新しい日時で配信中（日程変更用のリマインド）' : '止めています（日程変更・新しい日時の案内は担当から）') : '配信中';
         r.hold_text = '手動で日程変更（UTAGEの予約は ' + mdt(r.start) + ' のまま）'; if (r.report === 'needed') r.report = '';
+      }
+      if (r && q.op === 'rebook_auto') {
+        r.reminder = 'off'; r.reminder_text = 'キャンセル（連絡あり）・取り直し待ち'; r.hold_text = '日程の取り直し（予約URLを LINE で送った）'; delete r.tabi_ops;
+        return Promise.resolve({ ok: true, request: { id: body.id, status: 'done', result_title: '（見本）日程の取り直しにしました（予約URLを LINE で送りました）',
+          result_lines: '見本なので、実際にはどこにも書いていません。\n' + REBOOK_SENT_MARK + '（決まった文・1通）。担当から送り直す必要はありません' } });
       }
       if (r && q.op === 'rebook') {
         r.reminder = 'off'; r.reminder_text = 'キャンセル（連絡あり）・取り直し待ち'; r.hold_text = '日程の取り直し（お客様が予約URLから選び直す）'; delete r.tabi_ops;
