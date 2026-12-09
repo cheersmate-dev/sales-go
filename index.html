@@ -476,6 +476,22 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 .skel { height: 74px; border-radius: 12px; background: linear-gradient(90deg, var(--card) 0%, var(--soft) 50%, var(--card) 100%); background-size: 200% 100%; animation: sk 1.2s linear infinite; margin-bottom: 8px; }
 @keyframes sk { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* 録画を出す・フィードバック（rec-fb.js・Sales GO!-046） */
+.rec-who { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; } .rec-who b { font-size: 16px; color: var(--head); } .rec-who small { font-size: 12px; color: var(--sub); }
+.rec-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+.rec-item span { display: flex; flex-direction: column; font-weight: 700; } .rec-item small { font-weight: 400; font-size: 12px; color: var(--sub); } .rec-item .go { width: auto; padding: 8px 16px; margin: 0; }
+.rec-st { font-size: 12px; color: var(--sub); }
+.rec-pick { display: block; text-align: center; cursor: pointer; margin: 6px 0; }
+.rec-bar { height: 10px; border-radius: 6px; background: var(--chip); overflow: hidden; margin: 10px 0 4px; } .rec-bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.fb-ask { margin: 10px 0; } .fb-form { margin-top: 8px; } .fb-form textarea, #fbAnsT { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: inherit; background: var(--card); color: var(--ink); margin: 6px 0; }
+.fb-item { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); padding: 10px 12px; margin: 0 0 8px; }
+.fb-item.new { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.fb-item p { margin: 6px 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+.fb-q { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; } .fb-q b { color: var(--head); font-size: 14px; } .fb-q small { font-size: 12px; color: var(--sub); }
+.fb-at { border: 0; border-radius: 8px; padding: 3px 9px; background: var(--chip); color: var(--head); font: 700 12px/1.4 var(--font-num); cursor: pointer; }
+.fb-a { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; margin-top: 6px; } .fb-a b { font-size: 13px; color: var(--head); } .fb-a .go { margin-top: 6px; }
+.fb-recing { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); margin: 6px 0; } .fb-recing .dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; animation: fbBlink 1s infinite; }
+@keyframes fbBlink { 50% { opacity: .3; } } @media (prefers-reduced-motion: reduce) { .fb-recing .dot { animation: none; } }
 /* 過去の商談（past-meetings.js・2026-12-07） */
 .pm-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; margin: 0 0 10px; border-radius: 12px; background: var(--chip); }
 .pm-seg button { border: 0; background: none; border-radius: 9px; padding: 8px 0; font-size: 13px; font-weight: 700; color: var(--sub); }
@@ -610,6 +626,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 <script src="tabi-line.js"></script>
 <script src="case-ask.js"></script>
 <script src="past-meetings.js"></script>
+<script src="rec-fb.js"></script>
 <script>
 'use strict';
 // 受け口（Apps Script のウェブアプリ）の URL。つなぎ込みのときに入れる（「受け口との約束」の文書）。空の間は見本（?demo=1）以外は「準備中」。
@@ -1217,6 +1234,7 @@ function card(r) {
     if (r.report === 'done' && reportOnce() && !isAdmin()) h += '<div class="note" style="margin:0 0 10px">この面談は報告済みです。出し直すときは、理由を添えて管理者に頼んでください。</div>';   // 報告は1回だけ（段3）
     else h += '<div class="act"><button class="go" type="button" data-go-report="' + esc(id) + '">' + (r.report === 'done' ? (reportOnce() ? '報告を出し直す（管理者・理由が要ります）' : '報告を直す') : 'この面談の報告をする') + '</button></div>';
   }
+  if (window.RecFb) h += RecFb.cardBtn(r);   // 🎬 録画を出す（Sales GO!-046・2026-12-09）
   if (r.project === '旅キャリ' && r.tabi_ops) {   // 旅キャリのキャンセル・日程変更（受け口が me の tabi_ops で許したときだけ・2026-11-27 Sales GO!-004）
     const t2w = !!(D.features && (D.features.op_tabi2_write === true || D.features.op_tabi2_write === 'on'));   // 二次面談の書き込み（段3・Mac mini の second_write と合わせて入れる）
     const two = r.kind === 'tabi2', rebook = !two && String(r.tabi_ops).split(',').indexOf('rebook') >= 0;   // 一次の取り直し（段3・SGO_FEATURES の tabi_rebook のときだけ）

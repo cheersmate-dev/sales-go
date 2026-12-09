@@ -7,7 +7,7 @@
   'use strict';
   // 2026-12-07 SHUHEY「動画っていうタブを作って…カレンダーからも、一覧からも、成約者からも、担当者からでも見れる」→ 下のタブ「動画」に4つの見方
   const S = { list: null, updated: '', err: '', loading: false, view: 'list', f: { res: '', cat: '', who: '', q: '' }, show: 60, cur: null, ym: '', day: '' };
-  const VIEWS = [['list', '一覧'], ['cal', 'カレンダー'], ['won', '成約者'], ['who', '担当者']];
+  const VIEWS = [['list', '一覧'], ['cal', 'カレンダー'], ['won', '成約者'], ['who', '担当者'], ['fb', '🙋 フィードバック']];   // フィードバック（Sales GO!-046・rec-fb.js）
   const RES = [['', '結果：すべて'], ['成約', '成約'], ['失注', '失注'], ['一次', '二次に進まず'], ['途中', '二次待ち・検討中'], ['他', 'キャンセル・その他'], ['未', '未確定']];
   // 結果が決まっていない面談（顧客マスターが空・保留・未実施・マスターに無い）も出す（2026-12-07 社長指示）
   // 旅キャリは一次面談DB から「どこまで進んだか」が入る（2026-12-07：二次に進まず・二次面談 予定・二次 キャンセル など）
@@ -61,6 +61,7 @@
   // 下のタブ「動画」を描く（render() から毎回呼ばれる。動画タブを開いているときだけ描く）
   function render() {
     if (typeof TAB === 'undefined' || TAB !== 'video' || !box()) return;
+    if (window.RecFb && !S.rf) { S.rf = 1; RecFb.load(() => { if (TAB === 'video' && S.list) draw(); }); }   // 提出したて・フィードバック（Sales GO!-046）
     if (!S.list && !S.err) { box().innerHTML = '<div class="sec-h"><h2>🎬 過去の商談</h2></div><div class="note">読み込んでいます…</div>'; load(); return; }
     if (document.activeElement && /^pmQ$/.test(document.activeElement.id)) return;   // 打っている途中に読み直しが来ても描き直さない
     draw();
@@ -93,10 +94,13 @@
     const sel = (k, label, opts, cur) => '<label class="pm-sel"><span>' + label + '</span><select data-pm-sel="' + k + '">' +
       opts.map(o => '<option value="' + esc(o[0]) + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
     h += '<div class="pm-search"><input id="pmQ" type="search" placeholder="お客様の名前・プランでさがす" value="' + esc(S.f.q) + '" autocomplete="off"></div>';
-    h += '<div class="pm-sels">' + sel('view', '見方', VIEWS, S.view) +
+    const vws = VIEWS.map(v => v[0] === 'fb' && window.RecFb ? [v[0], v[1] + RecFb.fbBadge()] : v).filter(v => v[0] !== 'fb' || window.RecFb);
+    if (S.view === 'fb' && window.RecFb) { el.innerHTML = h + '<div class="pm-sels">' + sel('view', '見方', vws, S.view) + '</div>' + RecFb.fbView(); return; }
+    h += '<div class="pm-sels">' + sel('view', '見方', vws, S.view) +
       (S.view !== 'won' ? sel('res', '結果', [['', 'すべて']].concat(RES.slice(1)), S.f.res) : '') +
       sel('cat', '経路', [['', 'すべて']].concat(CAT.slice(1)), S.f.cat) +
       (S.view !== 'who' ? sel('who', '担当', [['', '全員'], ['@others', '自分以外']].concat(members.map(m => [m, m])), S.f.who) : '') + '</div>';
+    if (S.view === 'list' && window.RecFb) h += RecFb.freshHtml();   // 出したばかりの録画（夜の取り込みの前）
     if (S.view === 'cal') h += drawCal(all);
     else if (S.view === 'won') h += drawWon(all);
     else if (S.view === 'who') h += drawWho(all);
@@ -155,7 +159,7 @@
         '<span class="bar"><i style="width:' + r + '%"></i></span></button>'; }).join('') + '</div>';
   }
 
-  async function detail(id) {
+  async function detail(id, at) {
     const m0 = (S.list || []).find(x => x.id === id) || {};
     openSheet(top('🎬 ' + esc(m0.name || '過去の商談')) + '<div class="note">読み込んでいます…</div>', 'pm');
     const j = await get({ id });
@@ -180,6 +184,7 @@
         (c.kind ? '<em class="k ' + kcls(c.kind) + '">' + esc(c.kind) + '</em>' : '') + esc(c.title) + '</b>' + (c.note ? '<small>' + esc(c.note) + '</small>' : '') + '</span></button>').join('') + '</div>' +
         '<div class="note">目次は文字起こしから AI が作った見立てです。時刻が少しずれることがあります。</div>';
     }
+    if (window.RecFb) h += RecFb.detailHtml(m);   // 🙋 この場面を聞きたい（Sales GO!-046）
     if (m.trans_url) h += '<div class="sec-h"><h2>💬 文字起こし</h2></div><div id="pmTrans"><button type="button" class="go second" data-pm-trans>文字起こしを開く（話した言葉で探せます）</button></div>';
     h += '<div class="sec-h"><h2>📝 学びメモ</h2></div>';
     h += m.memo ? '<div class="pm-memo">' + md(m.memo) + '</div>' :
@@ -188,6 +193,7 @@
     openSheet(h, 'pm');
     S.chs = chs; S.pts = pts; S.ci = -1;
     if (chs.length) wireChapters();
+    if (at != null) { const v = $('#pmVideo'); if (v) { const go = () => { v.currentTime = Number(at) || 0; }; if (v.readyState >= 1) go(); else v.addEventListener('loadedmetadata', go, { once: true }); } }   // フィードバックから開いたときはその場面へ
   }
 
   // 解説（2026-12-07 SHUHEY「この成約がなぜ良かったのか」「失注した人がなぜ失注したのか、マーケの観点と、セールスの流れからの添削。そのポイントがわかるように」）
@@ -379,5 +385,5 @@
     return Promise.resolve({ ok: true, updated: '2026-12-07 03:30', meetings: DEMO_LIST });
   }
 
-  window.PM = { entry, open, render };
+  window.PM = { entry, open, render, detail };
 })();
