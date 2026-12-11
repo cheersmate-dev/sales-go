@@ -617,7 +617,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 <div class="toast" id="toast" role="status"></div>
 
 <!-- 不具合・要望を送る（go-bug.js・GO!シリーズ全体-003）：右下の Bot の中に1行。受け口（GO!不具合の受け口・版1）→ 台帳＋Chatwork 454273028 -->
-<script>window.GO_BUG = {app: "Sales GO!", endpoint: "https://script.google.com/macros/s/AKfycbwphBCEwJefng41Ptz8Xf45S4oKiHKMnH0ji-2kUpqeddO3uapADVSIkrrLHB2EIo0/exec", fab: false, vfile: {url: "https://sales-go-relay.cheersgo-b32ae6.workers.dev/fbv", key: () => (typeof KEY !== "undefined" ? KEY : "")}, screens: ["今日","面談","LINE","報告","数字","資料", "ログイン・ひらけない"], who: () => { const u = (typeof D !== "undefined" && D && D.user) || {}; const n = u.name || u.member || "ログイン前"; return n + (u.role === "admin" ? "（管理者）" : "") + (typeof D !== "undefined" && D && D.view ? "・" + D.view + "さんの画面" : ""); }, beforeOpen: () => { try { closeSheet(); } catch (e) {} }};</script>
+<script>window.GO_BUG = {app: "Sales GO!", endpoint: "https://script.google.com/macros/s/AKfycbwphBCEwJefng41Ptz8Xf45S4oKiHKMnH0ji-2kUpqeddO3uapADVSIkrrLHB2EIo0/exec", fab: false, vfile: {url: "https://sales-go-relay.cheersgo-b32ae6.workers.dev/fbv", key: () => (typeof KEY !== "undefined" ? KEY : "")}, screen: () => { const t = document.querySelector(".tabbar .tab[aria-selected=\"true\"]"); return t ? [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim() : ""; },   /* 下のタブで決める（LINE の「広告／旅キャリ」切り替えを画面名にしない・GB-20261210-0027） */ screens: ["今日","面談","LINE","報告","数字","資料", "ログイン・ひらけない"], who: () => { const u = (typeof D !== "undefined" && D && D.user) || {}; const n = u.name || u.member || "ログイン前"; return n + (u.role === "admin" ? "（管理者）" : "") + (typeof D !== "undefined" && D && D.view ? "・" + D.view + "さんの画面" : ""); }, beforeOpen: () => { try { closeSheet(); } catch (e) {} }};</script>
 <script src="go-bug.js"></script>
 <script>window.GO_MOTION = { dark: "auto" };   // 小さな動き16選の第1段（GO!シリーズ全体-011）</script>
 <script src="go-motion.js"></script>
@@ -2250,6 +2250,7 @@ function toast(msg, kind, ms) {
 }
 // 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
 const SG_NEWS = [
+  { id: '2026-12-11-report-partial-done', date: '12/11', text: '報告を送ったのに、面談が「報告がまだです」のまま出ることがあったのを直しました。反映先の一部だけうまくいかなかった報告（一部要確認）も、報告済みとして数えます。アプリを開き直せばOKです。' },
   { id: '2026-12-09-line-no-guess-stop', date: '12/9', to: 'YUSUKE', text: 'LINEタブの「送る」が「二重に送らないため」で止まる件、考え方ごと直しました。人が押した「送る」は、もう UTAGE の文を見て止めません（シナリオや一斉配信との見分けがつかないため）。止まるのは、Sales GO! で別の人が同じ連絡にもう返事を送っていたときだけです。UTAGE で出た文があるときは、送ったあとに「（参考）◯時◯分にこちらから『…』が出ています」と知らせます。' },
   { id: '2026-12-09-line-dup-auto-2', date: '12/9', to: 'YUSUKE', text: 'LINEタブの「二重に送らないため」で止まる件、もう一か所直しました。一斉配信の数秒あとに1通だけ出る自動の文（「ヒアリングシートはこちらから…」など）や、同じ文がくり返し出ているシナリオも、自動の配信として数えるようにしました。これで自動の配信のせいでは止まりません。本当にだれかが返事をしていそうなときだけ止まり、「トークを確かめたので送る」で送れます。' },
   { id: '2026-12-09-line-dup-auto', date: '12/9', text: 'LINEタブで「直して送る」「このまま送る」を押すと「送っていません（二重に送らないため）」で止まることがあったのを直しました。お客様の連絡のあとに出たアーカイブや特典などの自動の配信を、だれかの返事とまちがえて止めていました。自動の配信はもう数えません。本当にだれかが返事をしていそうなときは、いつ・何が出ているかを見せて、トークを確かめたら「トークを確かめたので送る」で送れます。' },
