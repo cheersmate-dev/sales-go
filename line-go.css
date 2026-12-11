@@ -349,3 +349,6 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .tl-nodraft { margin: 0; }
 /* 二重送信の止めのあと「トークを確かめたので送る」（Sales GO!-047）：1行いっぱいに */
 .lg-btns .go[data-lg-dup], .lg-btns .go[data-tl-dup] { grid-column: 1 / -1; }
+/* トークからヒアリングのリマインド（Sales GO!-049） */
+.lg-hearing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; }
+.lg-hearing .hint { font-size: 12px; color: var(--sub); }

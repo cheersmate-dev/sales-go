@@ -1089,7 +1089,7 @@ function hearingOn() { const f = (D && D.features) || {}; return f.hearing === '
 function hearingRemindBtn(r) {
   if (!hearingOn() || r.project !== '広告' || r.kind !== 'utage' || r.past === '1' || parse(r.start) <= nowD()) return '';
   return '<div class="act" style="margin-top:8px"><button class="go second" type="button" data-hearing="' + esc(r.applicant_id) + '">📨 ヒアリングのリマインドを送る</button>' +
-    '<div class="note">押すと、送る中身を確かめる画面が出ます。自動の督促と3時間以内に重なるとき・24時間以内に送ったときは送りません。</div></div>';
+    '<div class="note">押すと、1つ目の文（AIの下書きを直せます）＋ヒアリングシートのテンプレートを確かめる画面が出ます。自動の督促と重なるときなどは、送る前に確かめが出ます。</div></div>';
 }
 function hearingDeadlineWord(r) {
   const st = parse(r.start); if (!st) return '';
@@ -1098,24 +1098,77 @@ function hearingDeadlineWord(r) {
   if (days <= 0) return '面談の前まで'; if (days === 1) return '今日まで'; if (days === 2) return '明日まで';
   const b = new Date(d1.getTime() - 864e5); return (b.getMonth() + 1) + '/' + b.getDate() + 'まで';
 }
+// 吹き出し2つ（Sales GO!-049・2026-12-11 SHUHEY「その人の状況・これまでのやりとりを踏まえた文＋ヒアリングシートはこちらのテンプレート」）
+// 1つ目＝ここで書く文（AIが LINE のやりとりから下書き→担当が直す）を担当の名前とアイコンで。2つ目＝UTAGE のテンプレート「ヒアリングシート単体」（本人専用のリンク）。
+// 自動の督促と3時間以内・24時間以内に送った・手で送ったばかりは「確かめてください」→「それでも送る」で送れる。回答済みは送らない（SHUHEY 12/11）
+const HR = {};   // 予約ID → { text1 }（確かめたあと「それでも送る」で同じ文を送る）
+const HEARING_WARN_TITLE = '確かめてください（まだ送っていません）';   // 受付役（sgo_tick.py・after_hearing.js）と同じ
+function hearingSei(r) { return String(r.name || '').replace(/　/g, ' ').split(' ')[0] || 'お客様'; }
+function hearingText1Default(r) {
+  const st = parse(r.start), when = st ? (st.getMonth() + 1) + '/' + st.getDate() + '（' + '日月火水木金土'[st.getDay()] + '）の' + hm(r.start) : '面談の日時';
+  return hearingSei(r) + 'さん、面談のご予約ありがとうございます😊\n' + when + 'でご予約を承っておりますが、ヒアリングのご回答がまだ確認できておりません。\n' +
+    'お手数ですが、' + hearingDeadlineWord(r) + 'に、このあとお送りするリンクからご回答をお願いします！';
+}
+function hearingAiIns(r, extra) {
+  const st = parse(r.start), when = st ? (st.getMonth() + 1) + '/' + st.getDate() + ' ' + hm(r.start) : '';
+  return ('ヒアリングのリマインドの1つ目の吹き出しを作って。これまでのやりとりを踏まえる（自動の案内が何度も届いていたらお詫びを入れる）。面談' + when +
+    'の予約のお礼、ヒアリングの回答がまだ確認できていないこと、' + hearingDeadlineWord(r) + 'にこのあと送るリンクから回答をお願いする。URLは2つ目で送るので書かない。' + (extra ? '担当から：' + extra : '')).slice(0, 300);
+}
 function askHearing(id) {
   const r = meetingById(id); if (!r) return;
-  const sei = String(r.name || '').replace(/　/g, ' ').split(' ')[0] || 'お客様';
-  const text = sei + 'さん、ヒアリングシートってまだでしたよね？' + hearingDeadlineWord(r) + 'なので、よかったら記入お願いします！';
+  const ai = window.LG && LG.hearingCanAsk && LG.hearingCanAsk(id);
+  const t1 = (HR[id] && HR[id].text1) || hearingText1Default(r);
   openSheet('<h3>ヒアリングのリマインドを送る</h3><div class="note" style="margin:0 0 4px">' + esc(r.name + 'さん（' + mdt(r.start) + '・担当 ' + (r.member || '未確認') + '）') + '</div>' +
-    '<ul class="items"><li>担当（' + esc(r.member || '未確認') + '）の名前とアイコンで、お客様の LINE に送ります</li><li>文面：「' + esc(text) + '」＋ヒアリングシートのリンク</li>' +
-    '<li>自動の督促と3時間以内に重なるとき・24時間以内に送ったとき・回答済みのときは、送らずに理由を出します</li></ul>' +
-    '<div class="row2"><button class="go second" type="button" data-close>やめる</button><button class="go" type="button" id="hrYes">送る</button></div>');
-  $('#hrYes').onclick = () => { closeSheet(); sendHearing(id); };
+    '<label class="hint" for="hrText1"><b>① 1つ目の吹き出し</b>（担当の名前とアイコンで送ります。その方の様子に合わせて直してください）</label>' +
+    '<textarea id="hrText1" rows="6" maxlength="1000">' + esc(t1) + '</textarea>' +
+    (ai ? '<div style="display:grid;gap:6px;margin:6px 0"><input type="text" id="hrAsk" maxlength="120" placeholder="AIへのひとこと（なくてもOK）例：何度も届いたお詫びを入れて"><button class="go second" type="button" id="hrAi">✨ AIにやりとりから下書きしてもらう</button></div>' +
+      '<div class="note" id="hrAiNote" style="margin:0 0 6px">LINE のやりとりを読んで1つ目の文を作ります（30秒〜1分）。LINE タブのこの方の「AIの案」も同じ文になります</div>'
+      : '<div class="note" style="margin:4px 0 6px">この方の LINE のやりとりがまだ読めていないので、AIの下書きは使えません。文は直接直してください</div>') +
+    '<div class="hint" style="margin-top:6px"><b>② 2つ目の吹き出し</b>：テンプレート「▼面談ヒアリングシート」（その方専用のリンク）</div>' +
+    '<ul class="items"><li>自動の督促と3時間以内に重なるとき・24時間以内に送ったときは、送る前に「確かめてください」が出ます（そのうえで送れます）</li><li>ヒアリングに回答済みの方には送りません</li></ul>' +
+    '<div class="row2"><button class="go second" type="button" data-close>やめる</button><button class="go" type="button" id="hrYes">2つ送る</button></div>');
+  const box = $('#hrText1');
+  box.oninput = () => { HR[id] = { text1: box.value }; };
+  if (ai) $('#hrAi').onclick = () => {
+    const b = $('#hrAi'), n = $('#hrAiNote'); b.disabled = true; b.textContent = 'AIが考えています…'; n.textContent = 'LINE のやりとりを読んでいます（30秒〜1分）';
+    LG.hearingAsk(id, hearingAiIns(r, ($('#hrAsk').value || '').trim()), (text, why) => {
+      const bb = $('#hrAi'), nn = $('#hrAiNote'), tb = $('#hrText1'); if (!bb || !tb) return;   // もう閉じた
+      bb.disabled = false; bb.textContent = '✨ AIにもう一度下書きしてもらう';
+      if (text) { tb.value = text; HR[id] = { text1: text }; nn.textContent = 'AIの下書きです。確かめて、直してから送ってください'; }
+      else nn.textContent = why || 'AIがうまく作れませんでした。文を直接直してください';
+    });
+  };
+  $('#hrYes').onclick = () => {
+    const v = ($('#hrText1').value || '').trim();
+    if (!v) { nudge('#hrText1', '1つ目の文を書いてください'); return; }
+    if (/◯◯|【ここに/.test(v)) { nudge('#hrText1', '◯◯ や【ここに…】が残っています。うめてから送ってください'); return; }
+    HR[id] = { text1: v }; closeSheet(); sendHearing(id, false);
+  };
 }
-async function sendHearing(id) {
+function confirmHearing(id, why) {
+  const r = meetingById(id); if (!r) return;
+  openSheet('<h3>確かめてください</h3><div class="note" style="margin:0 0 4px">' + esc(r.name + 'さん（' + mdt(r.start) + '）') + '</div>' +
+    '<div class="result ng">' + esc(String(why || '').replace(/。?それでも送るときは「それでも送る」を押してください$/, '')) + '</div>' +
+    '<div class="note">続けて届くと「また来た」と感じられやすいです。1つ目の文にお詫びを入れるなど、確かめたうえで送ってください。</div>' +
+    '<div class="row2"><button class="go second" type="button" data-close>やめる</button><button class="go" type="button" id="hrForce">それでも送る</button></div>');
+  $('#hrForce').onclick = () => { closeSheet(); sendHearing(id, true); };
+}
+async function sendHearing(id, force) {
+  const text1 = (HR[id] && HR[id].text1) || '';
   WATCH[id] = { cls: 'wait', text: '受け付けました。確かめてから送ります…（数秒〜1分ほど）' }; render();
-  const j = await api('hearing', { client_id: cid('h'), applicant_id: id });
-  if (!j.ok) { WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); return; }
+  toast('ヒアリングのリマインド：確かめてから送ります…');
+  const j = await api('hearing', Object.assign({ client_id: cid('h'), applicant_id: id, text1 }, force ? { force: true } : {}));
+  if (!j.ok) {
+    if (j.error === 'confirm' && !force) { delete WATCH[id]; render(); confirmHearing(id, j.message); return; }
+    WATCH[id] = { cls: 'ng', text: errMsg(j) }; render(); toast(errMsg(j)); return;
+  }
   WATCH[id].id = j.id;
   poll(j.id, q => {
     if (q.status === 'timeout') WATCH[id] = { cls: 'ng', text: TIMEOUT_TEXT };
+    else if (q.status !== 'done' && q.result_title === HEARING_WARN_TITLE && !force) { delete WATCH[id]; confirmHearing(id, q.result_lines); load(true); return; }
     else WATCH[id] = { cls: q.status === 'done' ? 'ok' : 'ng', text: (q.result_title ? q.result_title + '\n' : '') + (q.result_lines || '') };
+    if (q.status === 'done') delete HR[id];
+    toast(q.status === 'timeout' ? TIMEOUT_TEXT : (q.result_title || '') + (q.result_lines ? '（' + String(q.result_lines).split('\n').slice(0, 2).join('・') + '）' : ''));
     load(true);
   });
 }

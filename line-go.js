@@ -241,7 +241,7 @@
     }
     const sb = t.applicant_id && stalls().find(b => b.applicant_id === t.applicant_id);
     if (sb) { const tc = tacticOf(sitOf(sb)); h += '<div class="lg-stallbar"><b>🚦 止まっています</b><span>' + esc(sb.title) + '</span>' + (tc && tc.on ? '<small>作戦「' + esc(tc.name) + '」' + (sb.due_at && sb.detail !== 'nostrat' && !noDl(tc) ? '・期限 ' + esc(dlJa(sb.due_at)) : '') + '</small>' : '<small>作戦がまだです。「止まった」タブで打ち込めます</small>') + '</div>'; }
-    h += viewDraft(t);
+    h += hearingBtn(t) + viewDraft(t);
     if (canSend() && !t.sending && !sentPend(t.fid) && t.flag !== 'done') h += '<label class="lg-direct"><span class="hint">直接返信（自分のことばで。送った文もスキルの材料に）</span><textarea id="lgDirect" rows="2" maxlength="1000" placeholder="お名前は ◯◯ と書けば、送るときに入ります"></textarea><button type="button" class="go" data-lg-direct="' + esc(t.fid) + '">送る</button></label>';
     return h;
   }
@@ -526,6 +526,32 @@
       const d = document.getElementById('lgDraft'); if (d && q.status === 'done') d.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
   }
+  // ヒアリングのリマインドの1つ目の文を、AIに LINE のやりとりから下書きしてもらう（Sales GO!-049）。道は「AIに作り直してもらう」と同じ line_decide の ask（送らない）
+  const threadOfAid = aid => ((LG.D && LG.D.threads) || []).find(t => t.applicant_id === aid) || null;
+  function hearingCanAsk(aid) { const t = threadOfAid(aid); return !!(t && canSend() && !t.sending && !LG.asking[t.fid] && ((LG.D.talks && LG.D.talks[t.fid]) || []).length); }
+  async function hearingAsk(aid, ins, cb) {
+    const t = threadOfAid(aid); if (!t) { cb('', 'この方の LINE のやりとりが見つかりません'); return; }
+    if (LG.asking[t.fid]) { cb('', 'AIがほかの案を考えています。少し待ってください'); return; }
+    LG.asking[t.fid] = 'ヒアリングのリマインド';
+    const j = await api('line_decide', { client_id: cid('lg'), fid: t.fid, choice: 'ask', draft_id: t.draft_id || '', text: ins });
+    if (!j.ok) { delete LG.asking[t.fid]; cb('', errMsg(j)); return; }
+    poll(j.id, q => {
+      delete LG.asking[t.fid];
+      let r = {}; try { r = JSON.parse(q.result_lines || '{}'); } catch (e) {}
+      if (q.status === 'done' && r.text) {
+        Object.assign(t, { draft_id: r.id, draft_text: r.text, draft_plan: r.plan || '', draft_skill: r.skill || 'AIが考えた返事', draft_lv: t.draft_lv || '1', flag: 'ai' });
+        cb(r.text, '');
+      } else cb('', q.status === 'timeout' ? TIMEOUT_TEXT : (q.result_title || '作れませんでした') + (q.result_lines ? '（' + q.result_lines + '）' : ''));
+      if (TAB === 'line') view();
+    });
+  }
+  // トークからもヒアリングのリマインド（面談カードと同じ画面を開く・index.html の hearingRemindBtn と同じ条件）
+  function hearingBtn(t) {
+    const m = t.applicant_id ? meetingById(t.applicant_id) : null;
+    if (!m || !canSend() || typeof hearingRemindBtn !== 'function' || !hearingRemindBtn(m) || m.hearing || m.hearing_kind === 'submitted') return '';
+    return '<div class="lg-hearing"><button type="button" class="go second" data-hearing="' + esc(m.applicant_id) + '">📨 ヒアリングのリマインドを送る</button>' +
+      '<span class="hint">やりとりを踏まえた文＋ヒアリングシートのテンプレートの2つで送ります</span></div>';
+  }
   function mic(btn) {   // 声で指示。押すと聞き始め、もう一度押すまで止めない（Sales GO!-028・中身は voice-in.js）。送るのは「AIに作り直してもらう」を押したとき
     if (window.SGVoice) SGVoice.toggle(btn, 'lgAsk');
   }
@@ -684,5 +710,5 @@
       '<div><small>先週</small><b>' + (tk.last_week || 0) + '</b><span>回</span></div><div><small>今週さばいた連絡</small><b>' + (tk.handled || 0) + '</b><span>通</span></div></div>');
   }
 
-  window.LG = { on, load, syncTab, todayBand, cardLink, hasPrep, prepLabel, prepPane, view, click, demoApi, demoRequest, afterNum, state: LG };
+  window.LG = { hearingCanAsk, hearingAsk, on, load, syncTab, todayBand, cardLink, hasPrep, prepLabel, prepPane, view, click, demoApi, demoRequest, afterNum, state: LG };
 })();
