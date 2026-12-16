@@ -101,14 +101,25 @@
   }
 
   // ---- 読み込み（me のあとに1回。失敗しても Sales GO! の画面は止めない） ----
+  let readyDone; const readyP = new Promise(r => { readyDone = r; });   // 最初の読み込みが終わったら（Chatwork のリンクで開くとき・Sales GO!-058）
+  const ready = () => readyP;
   async function load() {
     if (window.TL && TL.on()) TL.load();   // 旅キャリの LINE（Sales GO!-026）。失敗しても広告側は止めない
-    if (!on()) { LG.D = null; syncTab(); return; }
+    if (!on()) { LG.D = null; syncTab(); readyDone(); return; }
     if (LG.loading) return; LG.loading = true;
     const j = await api('line_inbox', isAdmin() && FM ? { who: FM } : {});
     LG.loading = false;
     if (!j.ok) { LG.err = errMsg(j); LG.D = LG.D || null; } else { LG.err = ''; LG.D = j; }
     syncTab(); if (TAB === 'line' || TAB === 'today' || TAB === 'meet') render();
+    readyDone();
+  }
+  // その方のトークを開く（?f=<友だちID>・Sales GO!-058）。一覧に無ければ false（呼んだ側が面談カードを探す）
+  function openFid(fid) {
+    if (!on() || !LG.D || !th(fid)) return false;
+    LG.sel = fid; LG.sub = 'talk'; LG.showing = true; LG.fil = 'all';
+    if (window.innerWidth < 1000) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} }
+    if (TAB !== 'line') showTab('line'); else view();
+    window.scrollTo(0, 0); return true;
   }
   function syncTab() {
     const b = document.querySelector('.tab[data-tab="line"]'); if (!b) return;
@@ -710,5 +721,5 @@
       '<div><small>先週</small><b>' + (tk.last_week || 0) + '</b><span>回</span></div><div><small>今週さばいた連絡</small><b>' + (tk.handled || 0) + '</b><span>通</span></div></div>');
   }
 
-  window.LG = { hearingCanAsk, hearingAsk, on, load, syncTab, todayBand, cardLink, hasPrep, prepLabel, prepPane, view, click, demoApi, demoRequest, afterNum, state: LG };
+  window.LG = { ready, openFid, hearingCanAsk, hearingAsk, on, load, syncTab, todayBand, cardLink, hasPrep, prepLabel, prepPane, view, click, demoApi, demoRequest, afterNum, state: LG };
 })();
