@@ -351,6 +351,7 @@ table.t td.num { font-family: var(--font-num); }
 @media (min-width: 760px) { .dgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dl { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 76px; text-decoration: none; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 30px 12px 12px; color: var(--head); box-shadow: 0 1px 0 rgba(3,10,40,.04); }
 .dl b { font-size: 14.5px; line-height: 1.35; color: var(--head); word-break: break-word; }
+.dl.show { border: 2px solid var(--accent); }
 .dl span { font-size: 11.5px; line-height: 1.35; color: var(--sub); margin-top: 4px; }
 .dl i { position: absolute; top: 10px; right: 10px; font-style: normal; font-weight: 700; font-size: 15px; color: var(--accent); }
 .dl:active { transform: scale(.98); }
@@ -2234,9 +2235,14 @@ function renderDocs() {
   const all = D.links || [], faq = D.faq || [];
   // UTAGE のログインは下の2つのボタンにまとめるので、資料の一覧からは外す（同じものが2回出ないように）
   const isUtageLogin = l => UTAGE_LOGIN.some(u => (l.url || '').replace(/\/+$/, '') === u.url);
-  const pay = all.filter(l => /^pay:/.test(l.note || '')), links = all.filter(l => !/^pay:/.test(l.note || '') && !isUtageLogin(l));
+  // お客様に見せる根拠ページ（12/16 営業MTG・YUSUKE先生が作成）：資料シート（sgo_content）で note が「show:」の行。URL はシートにだけ置く（GitHub に書かない）
+  const show = all.filter(l => /^show:/.test(l.note || ''));
+  const pay = all.filter(l => /^pay:/.test(l.note || '')), links = all.filter(l => !/^(pay|show):/.test(l.note || '') && !isUtageLogin(l));
   // 一番上は資料のリンク。押したらすぐその資料が開く（2026-11-28 SHUHEY「いきなりリンクに飛べるように」）
-  let h = '<div class="sec-h"><h2>資料</h2><span class="hint">押すとすぐ開きます</span></div>' + (links.length ? '<div class="dgrid">' + links.map(l =>
+  let h = show.length ? '<div class="sec-h"><h2>🌏 お客様に見せる根拠</h2><span class="hint">面談で画面共有して見せる</span></div><div class="dgrid">' + show.map(l =>
+    '<a class="dl show" href="' + esc(safeUrl(l.url)) + '" target="_blank" rel="noopener noreferrer"><b>' + esc(l.title) + '</b><span>' + esc(String(l.note).replace(/^show:\s*/, '') || 'オフ会・海外イベント・Discordのやりとり・インタビュー') + '</span><i aria-hidden="true">↗</i></a>').join('') +
+    '</div>' : '';
+  h += '<div class="sec-h"><h2>資料</h2><span class="hint">押すとすぐ開きます</span></div>' + (links.length ? '<div class="dgrid">' + links.map(l =>
     '<a class="dl" href="' + esc(safeUrl(l.url)) + '" target="_blank" rel="noopener noreferrer"><b>' + esc(l.title) + '</b>' + (l.note ? '<span>' + esc(l.note) + '</span>' : '') + '<i aria-hidden="true">↗</i></a>').join('') + '</div>' : '<div class="empty">まだありません</div>');
   h += '<div class="sec-h"><h2>UTAGEにログイン</h2><span class="hint">どちらかを押す</span></div><div class="ugrid">' + UTAGE_LOGIN.map(u =>
     '<a class="ubtn ' + u.cls + '" href="' + esc(u.url) + '" target="_blank" rel="noopener noreferrer"><b>' + esc(u.title) + ' ↗</b><span>' + esc(u.note) + '</span></a>').join('') + '</div>' +
@@ -2618,7 +2624,7 @@ function demoData() {
       lines: [{ contracted_on: cm + '02', paid_on: cm + '03', project: '旅キャリ', label: '', paid_amount: 330000, rate_text: '6%', reward: 19800, status: '確定' },
         { contracted_on: cm + '05', paid_on: cm + '06', project: '旅キャリ', label: '自分で取ったアポ・他の人が商談', paid_amount: 440000, rate_text: '一律15,000円', reward: 15000, status: '確定前' }].map(l => l),
       excluded: [{ contracted_on: cm + '08', reason: 'クーリングオフ・解除のため報酬の対象外' }], prev: { month: ym(1), total: 26400 }, note: '' },
-    links: [{ title: 'トークスクリプト（見本）', url: 'https://example.com/', note: '面談の前に読む' }, { title: '料金表（見本）', url: 'https://example.com/', note: '会社が出しているものだけを使う' },
+    links: [{ title: 'チアーズメイトの根拠ページ（見本）', url: 'https://example.com/', note: 'show:オフ会・海外イベント・Discordのやりとり・インタビュー' }, { title: 'トークスクリプト（見本）', url: 'https://example.com/', note: '面談の前に読む' }, { title: '料金表（見本）', url: 'https://example.com/', note: '会社が出しているものだけを使う' },
       { title: '申込みの手順（見本）', url: 'https://example.com/', note: '成約したらお客様に送る' }, { title: '旅キャリの面談の流れ（見本）', url: 'https://example.com/', note: '一次と二次で話すこと' }],
     faq: [{ q: '分割払いはできますか？', a: '（見本）ここには、営業Q&A正ナレッジで確定した答えが入ります。', tag: '支払い' },
       { q: '英語が苦手でも大丈夫ですか？', a: '（見本）ここには、営業Q&A正ナレッジで確定した答えが入ります。', tag: 'サポート' },
