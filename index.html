@@ -554,6 +554,7 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 .pm-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 11px 12px; margin-bottom: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 .pm-l { min-width: 0; } .pm-l b { display: block; font-size: 15px; } .pm-l small { display: block; font-size: 12px; color: var(--sub); margin-top: 2px; }
 .pm-r { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; } .pm-ic { font-size: 13px; letter-spacing: 2px; } .pm-wait { font-size: 11px; color: var(--sub); letter-spacing: 0; }
+.mat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; } .mat p { margin: 0 0 4px; line-height: 1.6; } .mat small { color: var(--sub); }
 .pm-res { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--chip); color: var(--ink); white-space: nowrap; }
 .pm-res.ok { background: var(--accent); color: var(--accent-ink); } .pm-res.ng { background: var(--line); } .pm-res.pend { background: transparent; border: 1px dashed #9aa3b5; padding: 1px 8px; } .pm-res.mid { background: transparent; border: 1px solid var(--accent); padding: 1px 8px; }
 .pm-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 10px; font-size: 12px; color: var(--sub, #6b7280); }
@@ -1682,11 +1683,33 @@ async function openMyReports() {
     const line = (k, v) => v ? '<div><span>' + esc(k) + '</span><span>' + esc(v).replace(/\n/g, '<br>') + '</span></div>' : '';
     h += rs.map(x => '<details class="more myrep"><summary>' + esc(mdt(x.at)) + '・' + esc(x.name || '') + '<small style="display:block;color:var(--sub)">' + esc(x.project) + '・' + esc(x.result) + (x.rank ? '・区分' + esc(x.rank) : '') + (x.by ? '・' + esc(x.by) : '') + '</small></summary>' +
       '<div class="conf">' + line('結果', x.result) + line('リード区分', x.rank) + line('理由', x.lost_reason) + line('次回の商談', x.next_date ? mdt(x.next_date) + '〜' : '') +
-      line('次回アクション', x.next_action) + line('振り返り', x.reflection || '（書いていません）') + '</div></details>').join('');
+      line('次回アクション', x.next_action) + line('振り返り', x.reflection || '（書いていません）') + line('あったらいい資料・素材', x.material) + '</div></details>').join('');
   }
   h += '<div class="note">自分が送った報告だけが出ます' + (isAdmin() ? '（管理者は全員分。上の担当の切り替えで絞れます）' : '') + '。同じ面談を出し直したときは最後のものだけ。Notion のセールス振り返りにも同じ中身が残っています（旅キャリは Discord の営業振り返り、広告は Chatwork の広告マーケチームにも）。</div>';
   openSheet(h);
 }
+// みんなの「あったらいい資料・素材」（Sales GO!-056・12/16 営業MTG SHUHEY「振り返りの中に、必要な資料とか素材を入れる項目を…それを収集してすぐ使えるように」）
+// 報告に書かれた分だけを全員分・新しい順に。お客様の名前と振り返りの本文は出さない。コピーしてスライド・資料づくりにそのまま渡せる
+let MATS = [];
+async function openMaterials() {
+  const top = '<div class="sh-top"><h3>📚 あったらいい資料・素材</h3><button class="x" type="button" data-close>閉じる</button></div>';
+  openSheet(top + '<div class="note">読み込んでいます…</div>');
+  const j = await api('my_reports', { materials: true });
+  if (!$('#sheet').classList.contains('on')) return;
+  if (!j.ok) { openSheet(top + '<div class="box y">' + (j.error === 'action' ? 'この機能は準備中です。まもなく見られるようになります。' : esc(errMsg(j))) + '</div>'); return; }
+  if (!Array.isArray(j.materials)) { openSheet(top + '<div class="box y">いまは一覧を読めませんでした。少し時間をおいて開き直してください。</div>'); return; }
+  const ms = MATS = j.materials;
+  let h = top + '<div class="box info" style="margin-bottom:10px">報告の「📚 あったらいい資料・素材」に書かれた声です（' + (j.days || 90) + '日・' + ms.length + '件）。ここから資料・スライド・見せる素材を作ります。</div>';
+  h += ms.length ? ms.map(x => '<div class="mat"><p>' + esc(x.material).replace(/\n/g, '<br>') + '</p><small>' + esc(mdt(x.at)) + '・' + esc(x.by) + '・' + esc(x.project) + (x.result ? '・' + esc(x.result) : '') + '</small></div>').join('') +
+    '<button class="go second" type="button" data-mats-copy style="margin-top:10px">ぜんぶコピー（資料づくりに渡す）</button>'
+    : '<div class="empty">まだありません。<br>報告の「📚 あったらいい資料・素材」に書くと、ここに集まります。</div>';
+  openSheet(h);
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-mats-copy]')) return;
+  const t = MATS.map(x => '・' + String(x.material).replace(/\s+/g, ' ') + '（' + String(x.at).slice(0, 10) + ' ' + x.by + '・' + x.project + '）').join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('コピーしました（' + MATS.length + '件）'), () => toast('コピーできませんでした'));
+});
 function renderReport() {
   const v = $('#v-report');
   if (REP_SENT) { v.innerHTML = sentHtml(); return; }
@@ -1707,6 +1730,7 @@ function chooserHtml() {
     '<div class="note">一覧に出ていない旅キャリの面談だけ。広告の面談が一覧にないときは、面談タブの「＋ UTAGEに無い予約を登録」から。</div>';
   if (done.length) h += '<details class="more"><summary>報告済みの面談（直すとき） ' + done.length + '件</summary>' + done.map(r => pickRow(r)).join('') + '</details>';
   h += '<button class="go second" type="button" data-myrep style="margin-top:12px">📒 わたしの報告を見返す（90日・振り返りも全部）</button>';
+  h += '<button class="go second" type="button" data-mats style="margin-top:8px">📚 みんなの「あったらいい資料」を見る</button>';
   h += '<div class="box info" style="margin-top:14px">報告は、会社の管理表（業務委託契約書の「甲所定の管理表」）として残ります。成約と金額は、契約書と入金で確定します。</div>';
   return h;
 }
@@ -1733,6 +1757,7 @@ function formHtml() {
     h += '<div class="q"><div class="qt">二次面談の日付と開始時間</div><div class="row2"><input type="date" data-f="second_date" value="' + esc(f.second_date || '') + '"><input type="time" step="300" data-f="second_time" value="' + esc(f.second_time || '') + '"></div>' +
       '<label class="l">二次面談の担当<small style="font-weight:500">（基本は一次面談と同じ）</small></label><select data-f="second_member">' +
       (D.members || []).map(x => '<option' + ((f.second_member || m.member) === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>' +
+      '<div id="gapNote">' + gapHtml() + '</div>' +
       '<div class="note" style="margin:0">送ると、二次面談のカレンダーに90分の予定を入れ、担当をゲストに招待します。</div></div>';
   }
   // 広告：次回の商談
@@ -1767,12 +1792,28 @@ function formHtml() {
   }
   h += '<div class="q"><div class="qt">次回アクション' + (s.action ? '<small>検討中のときは必須</small>' : '<small>任意</small>') + '</div><input type="text" data-f="next_action" maxlength="300" value="' + esc(f.next_action || '') + '" placeholder="例：金曜に家族と話した結果を聞く">' + cntHtml('next_action', f.next_action) + '</div>';
   h += '<div class="q"><div class="qt">振り返り<small>任意・チームに共有されます</small></div><textarea data-f="reflection" maxlength="2000" placeholder="うまくいったこと・次に変えること">' + esc(f.reflection || '') + '</textarea>' + cntHtml('reflection', f.reflection) + '</div>';
+  h += '<div class="q"><div class="qt">📚 あったらいい資料・素材<small>任意・集めてすぐ使える形にします</small></div><textarea data-f="material" maxlength="300" rows="2" placeholder="例：海外イベントに仲間と行った実例／Discordの自己紹介のやりとり／月々の支払い例のスライド">' + esc(f.material || '') + '</textarea>' + cntHtml('material', f.material) +
+    '<div class="note" style="margin:4px 0 0">この面談で「これを見せられたら」と思った資料・素材を書いてください。お客様の名前は書かないでください。みんなの分は、報告タブのいちばん下「📚 みんなの『あったらいい資料』を見る」で見られます（お客様の名前は自動で伏せます）。</div></div>';
   h += '<div id="repErrs">' + errsHtml() + '</div>';
   h += '<button class="go" type="button" id="repNext"' + (featOn(m.project) ? '' : ' disabled') + '>確認へ進む</button>';
   return h;
 }
 // 報告の文字数（GB-20261205-0010「報告の文字数教えて下さい」）：書いた数と上限を欄の下に出す
-const CNT_MAX = { next_action: 300, reflection: 2000, lost_reason_note: 200 };
+const CNT_MAX = { next_action: 300, reflection: 2000, lost_reason_note: 200, material: 300 };
+// 一次→二次の間（12/16 営業MTG）：10日以上あくときは担当を替える・9日以内なら一次の担当のまま。止めはしない（目安を出すだけ）
+const GAP_SWITCH_DAYS = 10;
+function gapDays() {
+  if (!REP || !REP.m || !REP.f.second_date) return null;
+  const a = parse(String(REP.m.start || '').slice(0, 10)), b = parse(REP.f.second_date);
+  return a && b ? Math.round((b - a) / 864e5) : null;
+}
+function gapHtml() {
+  const n = gapDays(); if (n == null || n < 0) return '';
+  const who = REP.f.second_member || REP.m.member, same = !!REP.m.member && who === REP.m.member;
+  if (n < GAP_SWITCH_DAYS) return '<div class="note" style="margin:6px 0 0">一次面談から ' + n + '日後です（9日以内は一次の担当のままが目安）。</div>';
+  return '<div class="box y" style="margin:8px 0 0">一次面談から <b>' + n + '日</b> あきます。10日以上あくときは、熱が冷めないうちに<b>ほかの担当に替える</b>のが目安です（12/16 営業MTG）。' +
+    (same ? '上の「二次面談の担当」を、すぐ入れる人に替えてください。' : '担当は ' + esc(who) + ' に替えてあります。') + '</div>';
+}
 function cntText(k, v) { const n = [...String(v || '')].length, mx = CNT_MAX[k]; return { t: n + ' / ' + mx + '文字', near: n >= mx * 0.9 }; }
 function cntHtml(k, v) { const c = cntText(k, v); return '<div class="cnt' + (c.near ? ' near' : '') + '" data-cnt="' + k + '">' + c.t + '</div>'; }
 function errsHtml() { return REP && REP.errs.length ? '<div class="box warn" style="margin-bottom:10px"><ul class="errs">' + REP.errs.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul></div>' : ''; }
@@ -1809,6 +1850,7 @@ function payload() {
   if (!tabi) { const nx = f.next || (s.next ? 'あり' : 'なし'); p.next = nx; if (nx === 'あり') Object.assign(p, { next_date: f.next_date, next_time: f.next_time }); }
   if (String(f.next_action || '').trim()) p.next_action = String(f.next_action).trim();
   if (String(f.reflection || '').trim()) p.reflection = String(f.reflection).trim();
+  if (String(f.material || '').trim()) p.material = String(f.material).trim();
   if (tabi && (!m.insta || !m.applicant_id)) p.insta = instaKey(f.insta);
   return p;
 }
@@ -1823,7 +1865,7 @@ function confirmReport() {
     line('次回の商談', p.next === 'あり' ? mdt(p.next_date + ' ' + p.next_time) + '〜' : (p.next === 'なし' ? 'なし' : '')) +
     line('リード区分', p.rank ? p.rank + (p.rank !== p.rank_auto ? '（手で直した・自動は ' + p.rank_auto + '）' : '') + '：' + DEFS[p.rank] : '') +
     line('気持ち・決済', p.want ? p.want + '・' + p.pay : '') + line('理由', p.lost_reason ? p.lost_reason + (p.lost_reason_note ? '：' + p.lost_reason_note : '') : '') +
-    line('次回アクション', p.next_action) + line('振り返り', p.reflection) + '</div>' +
+    line('次回アクション', p.next_action) + line('振り返り', p.reflection) + line('あったらいい資料・素材', p.material) + '</div>' +
     '<div class="note" style="margin:0 0 10px">送ると、' + (m.project === '旅キャリ' ? '顧客リスト・Discord・カレンダー・Notion' : 'Notion・Chatwork（広告マーケチーム）・面談スケジュール') + ' など、決まった先へ自動で反映します。</div>' +
     (REP.redo ? '<label class="l" for="repRedo">出し直す理由（必須・管理者）</label><textarea id="repRedo" rows="2" maxlength="200" placeholder="例：結果を取り違えたため"></textarea>' +
       '<div class="note" style="margin:4px 0 10px">もう報告してある面談です。送ると、決まった先へもう一度反映します（' + (m.project === '旅キャリ' ? 'Discord のカードも、もう一度出ます' : 'Chatwork の広告マーケチームには【訂正】として届きます') + '）。</div>' : '') +
@@ -2377,6 +2419,7 @@ document.addEventListener('click', e => {
   }
   if (t.closest('[data-rules]')) { goRules(); return; }
   if (t.closest('[data-myrep]')) { openMyReports(); return; }
+  if (t.closest('[data-mats]')) { openMaterials(); return; }
   const gr = t.closest('[data-go-report]'); if (gr) { startReport(gr.dataset.goReport); return; }
   const gm = t.closest('[data-go-meet]'); if (gm) {
     goMeet(gm.dataset.goMeet, gm.dataset.from); cmtOpened(gm.dataset.goMeet);   // 一覧で探さず、その人のカードだけを開く（Sales GO!-012）
@@ -2425,7 +2468,7 @@ document.addEventListener('input', e => {
   if (t.dataset.dt != null) DT[t.dataset.dt] = t.value;
   if (t.dataset.teamQ != null) { TEAM_Q = t.value; const q = TEAM_Q.trim().toLowerCase(); document.querySelectorAll('[data-tn]').forEach(c => { c.style.display = q && c.dataset.tq.indexOf(q) < 0 ? 'none' : ''; }); }   // ほかの担当の面談を探す（描き直さない）
   if (t.dataset.cmt != null) { CMTD[t.dataset.cmt] = t.value; if (CMTW[t.dataset.cmt] && CMTW[t.dataset.cmt].cls === 'ng') delete CMTW[t.dataset.cmt]; }   // コメントの書きかけ（006）
-  if (t.dataset.f && REP) { REP.f[t.dataset.f] = t.value; saveDraft(); recheck(); }
+  if (t.dataset.f && REP) { REP.f[t.dataset.f] = t.value; saveDraft(); recheck(); if (t.dataset.f === 'second_date' || t.dataset.f === 'second_member') { const g = $('#gapNote'); if (g) g.innerHTML = gapHtml(); } }
   if (t.dataset.f && CNT_MAX[t.dataset.f]) { const b = $('[data-cnt="' + t.dataset.f + '"]'), c = cntText(t.dataset.f, t.value); if (b) { b.textContent = c.t; b.classList.toggle('near', c.near); } }   // 報告の文字数
   if (t.id === 'faqQ') { FAQ_Q = t.value; $('#faqList').innerHTML = faqHtml(); }
   if (t.dataset.sim === 'goal' || t.dataset.sim === 'rate') { SIM[t.dataset.sim] = t.value; const o = $('#simOut'); if (o) o.innerHTML = simOutHtml(); }   // 目標から逆算
@@ -2436,7 +2479,7 @@ document.addEventListener('change', e => {
   if (t.dataset.sim === 'proj' || t.dataset.sim === 'm') { SIM[t.dataset.sim] = t.value; const o = $('#simOut'); if (o) o.innerHTML = simOutHtml(); return; }   // 目標から逆算
   if (t.dataset.mb != null) MB[t.dataset.mb] = t.value;
   if (t.dataset.chk != null) { CHK[t.dataset.chk] = t.checked; if (t.checked && window.GoMotion) GoMotion.check(t.closest('.chk') || t); }   // チェックアニメ   // 次の面談の進め方のチェック（画面の中だけ・保存しない）
-  if (t.dataset.f && REP) { REP.f[t.dataset.f] = t.value; saveDraft(); recheck(); }
+  if (t.dataset.f && REP) { REP.f[t.dataset.f] = t.value; saveDraft(); recheck(); if (t.dataset.f === 'second_date' || t.dataset.f === 'second_member') { const g = $('#gapNote'); if (g) g.innerHTML = gapHtml(); } }
 });
 $('#scrim').onclick = () => { if ($('#sheet').dataset.kind === 'pv' && PV.done) return; closeSheet(); };   // 同意のシートはボタンで答える
 $('#fab').onclick = () => { if (D) openBot(); };
@@ -2586,6 +2629,9 @@ function demoApi(action, body) {
   if (action === 'me') return Promise.resolve(JSON.parse(JSON.stringify(DEMO_D)));
   if (/^line_/.test(action) && window.LG) return LG.demoApi(action, body) || Promise.resolve({ ok: false, error: 'action' });
   if ((action === 'tabi_line_inbox' || action === 'tabi_line_decide') && window.TL) return TL.demoApi(action, body);   // 旅キャリの LINE（Sales GO!-026）
+  if (action === 'my_reports' && body && body.materials) return Promise.resolve({ ok: true, days: 90, materials: [   // 見本（Sales GO!-056）
+    { at: stamp(new Date(Date.now() - 864e5)), by: 'SAKI', project: '旅キャリ', result: '一次：実施・二次面談決定', material: '海外イベントに仲間と行った実例（台湾の展示会・デンマークのカフェ）をまとめた1枚' },
+    { at: stamp(new Date(Date.now() - 2 * 864e5)), by: 'KAZUKI', project: '広告', result: '未成約', material: '月々で払う場合の目安（条件つき）を載せたスライド' }] });
   if (action === 'my_reports') return Promise.resolve({ ok: true, days: 90, reports: [   // 見本（Sales GO!-030）
     { at: stamp(new Date(Date.now() - 2 * 864e5)), name: '小林 さやか', project: '広告', result: '検討中', rank: 'B', next_action: '金曜にLINEで1年後のイメージを送る', reflection: '英語ゼロの不安が強かった。次は最初に学び方の話から入る' },
     { at: stamp(new Date(Date.now() - 3 * 864e5)), name: '@mihon_nana_cafe', project: '旅キャリ', result: '成約', rank: 'A', reflection: '海外で働く夢の話で一気に前向きに。聞く時間を長めにとったのがよかった' },
