@@ -7,7 +7,11 @@
   'use strict';
   // 2026-12-07 SHUHEY「動画っていうタブを作って…カレンダーからも、一覧からも、成約者からも、担当者からでも見れる」→ 下のタブ「動画」に4つの見方
   const S = { list: null, updated: '', err: '', loading: false, view: 'list', f: { res: '', cat: '', who: '', q: '' }, show: 60, cur: null, ym: '', day: '' };
-  const VIEWS = [['list', '一覧'], ['cal', 'カレンダー'], ['won', '成約者'], ['who', '担当者'], ['fb', '🙋 フィードバック']];   // フィードバック（Sales GO!-046・rec-fb.js）
+  const VIEWS = [['list', '一覧'], ['cal', 'カレンダー'], ['won', '成約者'], ['who', '担当者'], ['mtg', '📅 定例会議'], ['fb', '🙋 フィードバック']];   // フィードバック（Sales GO!-046・rec-fb.js）
+  // 定例会議（Sales GO!-056・2026-12-16 SAKI「毎週のミーティングの録画を面談みたいに分けて、何分でこういうことを話してるかが見られると探しやすい」）
+  // 受付役が cat=定例会議 の行で一覧に入れる。面談の見方（一覧・カレンダー・成約者・担当者）には混ぜない（成約率に数えない）
+  const MTG = '定例会議';
+  const isMtg = m => m && m.cat === MTG;
   const RES = [['', '結果：すべて'], ['成約', '成約'], ['失注', '失注'], ['一次', '二次に進まず'], ['途中', '二次待ち・検討中'], ['他', 'キャンセル・その他'], ['未', '未確定']];
   // 結果が決まっていない面談（顧客マスターが空・保留・未実施・マスターに無い）も出す（2026-12-07 社長指示）
   // 旅キャリは一次面談DB から「どこまで進んだか」が入る（2026-12-07：二次に進まず・二次面談 予定・二次 キャンセル など）
@@ -70,6 +74,7 @@
 
   function pass(m, skip) {
     const f = S.f;
+    if (isMtg(m)) return false;   // 定例会議は「📅 定例会議」の見方だけに出す
     if (skip !== 'res' && f.res && grp(m.result) !== f.res) return false;
     if (f.cat && m.cat !== f.cat) return false;
     if (skip !== 'who' && (f.who === '@others' ? m.member === me() : (f.who && m.member !== f.who))) return false;
@@ -88,14 +93,15 @@
     const el = box(); if (!el) return;
     let h = '<div class="sec-h"><h2>🎬 過去の商談</h2><span class="hint">押すと動画と学びメモ</span></div>';
     if (S.err) { el.innerHTML = h + '<div class="box y">' + esc(S.err) + '</div>'; return; }
-    const all = S.list || [];
+    const all = (S.list || []).filter(m => !isMtg(m)), mtgs = (S.list || []).filter(isMtg);
     const members = [...new Set(all.map(m => m.member))].sort();
     // 2026-12-07 SHUHEY「プルダウンの方が見やすい。全部出ちゃってて…すごくシンプルに」→ 見方・結果・経路・担当はプルダウン、検索窓は残す
     const sel = (k, label, opts, cur) => '<label class="pm-sel"><span>' + label + '</span><select data-pm-sel="' + k + '">' +
       opts.map(o => '<option value="' + esc(o[0]) + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></label>';
-    h += '<div class="pm-search"><input id="pmQ" type="search" placeholder="お客様の名前・プランでさがす" value="' + esc(S.f.q) + '" autocomplete="off"></div>';
+    h += '<div class="pm-search"><input id="pmQ" type="search" placeholder="' + (S.view === 'mtg' ? '会議の題・日付でさがす' : 'お客様の名前・プランでさがす') + '" value="' + esc(S.f.q) + '" autocomplete="off"></div>';
     const vws = VIEWS.map(v => v[0] === 'fb' && window.RecFb ? [v[0], v[1] + RecFb.fbBadge()] : v).filter(v => v[0] !== 'fb' || window.RecFb);
     if (S.view === 'fb' && window.RecFb) { el.innerHTML = h + '<div class="pm-sels">' + sel('view', '見方', vws, S.view) + '</div>' + RecFb.fbView(); return; }
+    if (S.view === 'mtg') { el.innerHTML = h + '<div class="pm-sels">' + sel('view', '見方', vws, S.view) + '</div>' + drawMtg(mtgs); return; }
     h += '<div class="pm-sels">' + sel('view', '見方', vws, S.view) +
       (S.view !== 'won' ? sel('res', '結果', [['', 'すべて']].concat(RES.slice(1)), S.f.res) : '') +
       sel('cat', '経路', [['', 'すべて']].concat(CAT.slice(1)), S.f.cat) +
@@ -107,6 +113,19 @@
     else { const rows = all.filter(m => pass(m)); h += '<div class="pm-count">' + rows.length + '件' + (rows.length !== all.length ? '（全' + all.length + '件）' : '') + '</div>' + (rows.length ? rows.slice(0, S.show).map(card).join('') + more(rows.length) : empty(all.length)); }
     h += '<div class="note">録画のある面談がすべて出ます（旅キャリは一次・二次のどこまで進んだか、記録がまだの面談は「未確定」・毎晩更新' + (S.updated ? '・' + esc(S.updated) : '') + '）。お客様の顔と声が映る大切な記録です。社外の人に見せたり、画面を撮って送ったりしないでください。</div>';
     el.innerHTML = h;
+  }
+
+  // 定例会議：新しい順。押すと動画と目次（何分で何を話したか）
+  const mcard = m => '<button type="button" class="pm-card" data-pm-id="' + esc(m.id) + '">' +
+    '<span class="pm-l"><b>' + esc(m.name) + '</b><small>' + ymd(m.date) + '・定例会議</small></span>' +
+    '<span class="pm-r"><span class="pm-ic">' + (m.video ? '<span title="動画">🎬</span>' : '') + (m.trans ? '<span title="文字起こし">💬</span>' : '') +
+    (m.has_chapters ? '<span title="目次">📍</span>' : '<small class="pm-wait">' + (m.trans ? '目次は準備中' : '文字起こしが無いので目次なし') + '</small>') + '</span></span></button>';
+  function drawMtg(rows) {
+    const q = S.f.q.replace(/\s/g, '');
+    const xs = rows.filter(m => !q || (m.name + m.date).replace(/\s/g, '').indexOf(q) >= 0).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    let h = '<div class="pm-count">' + xs.length + '回' + (xs.length !== rows.length ? '（全' + rows.length + '回）' : '') + '</div>';
+    h += xs.length ? xs.map(mcard).join('') : '<div class="empty">' + (rows.length ? '条件に合う会議がありません。' : 'まだありません。定例会議の録画が置かれると、翌日ごろここに出ます。') + '</div>';
+    return h + '<div class="note">毎週の定例会議の録画です。目次（何分で何を話したか）は文字起こしから AI が作ります（録画が置かれてから、たいてい1〜2日）。社内の会議の記録なので、チームの外に見せないでください。</div>';
   }
 
   // カレンダー：月ごとのマス。日を押すと、その日の面談が下に出る
@@ -165,9 +184,10 @@
     const j = await get({ id });
     if (!$('#sheet').classList.contains('on')) return;
     if (!j.ok) { openSheet(top('🎬 過去の商談') + '<div class="box y">' + esc(errMsg(j)) + '</div>', 'pm'); return; }
-    const m = S.cur = j.meeting;
-    let h = top('🎬 ' + esc(m.name));
-    h += '<div class="pm-head"><span class="pm-res ' + resCls(m.result) + '">' + esc(m.result) + '</span>' + ymd(m.date) + '・担当 ' + esc(m.member) + '・' + esc(m.cat) + (m.plan ? '・' + esc(m.plan) : '') + '</div>' + flow(m);
+    const m = S.cur = j.meeting, mt = isMtg(m);
+    let h = top((mt ? '📅 ' : '🎬 ') + esc(m.name));
+    h += mt ? '<div class="pm-head">' + ymd(m.date) + '・定例会議</div>' :
+      '<div class="pm-head"><span class="pm-res ' + resCls(m.result) + '">' + esc(m.result) + '</span>' + ymd(m.date) + '・担当 ' + esc(m.member) + '・' + esc(m.cat) + (m.plan ? '・' + esc(m.plan) : '') + '</div>' + flow(m);
     // 目次は配列、解説（2026-12-07）があると {chapters, review} の形で届く
     const cw = m.chapters || [], rv = Array.isArray(cw) ? null : cw.review;
     const chs = (Array.isArray(cw) ? cw : (cw.chapters || [])).filter(c => c && c.t != null).sort((a, b) => a.t - b.t);
@@ -175,21 +195,25 @@
     if (m.video_url) h += '<div class="pm-vwrap"><video class="pm-player" id="pmVideo" controls playsinline preload="metadata" controlslist="nodownload" disablepictureinpicture oncontextmenu="return false" src="' + esc(m.video_url) + '"></video>' +
       (chs.length ? '<div class="pm-ov" id="pmOv" hidden></div>' : '') + '</div>' +
       '<div class="note">動画は ' + (m.video_mb ? '約' + (m.video_mb >= 1000 ? (m.video_mb / 1000).toFixed(1) + 'GB' : m.video_mb + 'MB') : '') + '。Wi-Fi で見るのがおすすめです。</div>';
-    else h += '<div class="pm-video">' + (m.video ? 'いまは動画を開けません。少し時間をおいて開き直してください' : 'この面談は録画がありません') + '</div>';
+    else h += '<div class="pm-video">' + (m.video ? 'いまは動画を開けません。少し時間をおいて開き直してください' : mt ? 'この会議は録画がありません' : 'この面談は録画がありません') + '</div>';
     if (chs.length) {
       h += '<div class="pm-tline" id="pmTline" aria-label="場面の切れ目">' + '<i class="pm-head-pos" id="pmPos"></i></div>';
       if (rv) h += review(m, rv, pts);
       h += '<div class="sec-h"><h2>📍 目次</h2><span class="hint">押すとその場面から再生</span></div><div class="pm-chs">' + chs.map((c, i) =>
-        '<button type="button" class="pm-ch" data-pm-seek="' + c.t + '" data-pm-ci="' + i + '"><span class="tm">' + clock(c.t) + '</span><span class="tx"><b>' + (c.star ? '<em class="st">★学びどころ</em>' : '') +
-        (c.kind ? '<em class="k ' + kcls(c.kind) + '">' + esc(c.kind) + '</em>' : '') + esc(c.title) + '</b>' + (c.note ? '<small>' + esc(c.note) + '</small>' : '') + '</span></button>').join('') + '</div>' +
+        '<button type="button" class="pm-ch" data-pm-seek="' + c.t + '" data-pm-ci="' + i + '"><span class="tm">' + clock(c.t) + '</span><span class="tx"><b>' + (c.star ? '<em class="st">' + (mt ? '★見返したい' : '★学びどころ') + '</em>' : '') +
+        (c.kind ? '<em class="k ' + kcls(c.kind) + '">' + esc(c.kind) + '</em>' : '') + esc(c.title) + '</b>' + (c.note || c.who ? '<small>' + (c.who ? esc(c.who) + 'さんの質問。' : '') + esc(c.note || '') + '</small>' : '') + '</span></button>').join('') + '</div>' +
         '<div class="note">目次は文字起こしから AI が作った見立てです。時刻が少しずれることがあります。</div>';
     }
-    if (window.RecFb) h += RecFb.detailHtml(m);   // 🙋 この場面を聞きたい（Sales GO!-046）
+    else if (mt && m.trans) h += '<div class="note">目次はまだです。録画が置かれてから、たいてい1〜2日でできます。それまでは下の文字起こしを言葉で探せます。</div>';
+    if (window.RecFb && !mt) h += RecFb.detailHtml(m);   // 🙋 この場面を聞きたい（Sales GO!-046・面談だけ）
     if (m.trans_url) h += '<div class="sec-h"><h2>💬 文字起こし</h2></div><div id="pmTrans"><button type="button" class="go second" data-pm-trans>文字起こしを開く（話した言葉で探せます）</button></div>';
-    h += '<div class="sec-h"><h2>📝 学びメモ</h2></div>';
-    h += m.memo ? '<div class="pm-memo">' + md(m.memo) + '</div>' :
-      '<div class="empty">' + (m.member === 'SHUHEY' ? '社長の面談の学びメモは準備中です。' : 'この面談は学びメモがありません。') + '</div>';
-    h += '<div class="note">お客様の顔と声が映る大切な記録です。社外の人に見せたり、画面を撮って送ったりしないでください。開いた記録が残ります。</div>';
+    if (mt) h += '<div class="note">社内の定例会議の記録です。チームの外に見せたり、画面を撮って送ったりしないでください。開いた記録が残ります。</div>';
+    else {
+      h += '<div class="sec-h"><h2>📝 学びメモ</h2></div>';
+      h += m.memo ? '<div class="pm-memo">' + md(m.memo) + '</div>' :
+        '<div class="empty">' + (m.member === 'SHUHEY' ? '社長の面談の学びメモは準備中です。' : 'この面談は学びメモがありません。') + '</div>';
+      h += '<div class="note">お客様の顔と声が映る大切な記録です。社外の人に見せたり、画面を撮って送ったりしないでください。開いた記録が残ります。</div>';
+    }
     openSheet(h, 'pm');
     S.chs = chs; S.pts = pts; S.ci = -1;
     if (chs.length) wireChapters();
@@ -210,7 +234,8 @@
   }
 
   // 動画の目次：再生している場面を、動画の上の札・下の帯・目次で光らせる（2026-12-07 SHUHEY「動画の中にタイムスタンプを置いて、分析した内容が表示される」）
-  const KIND = { 'つかみ': 'k1', 'ヒアリング': 'k2', '説明': 'k3', '提案': 'k4', '反論': 'k5', 'クロージング': 'k6', '手続き': 'k7' };
+  const KIND = { 'つかみ': 'k1', 'ヒアリング': 'k2', '説明': 'k3', '提案': 'k4', '反論': 'k5', 'クロージング': 'k6', '手続き': 'k7',
+    '質問': 'k2', '共有': 'k3', '数字': 'k4', '宿題': 'k5', '決定': 'k7', 'ロープレ': 'k1' };   // 定例会議の種類は面談の色を借りる（赤＝危険なので決定には使わない）
   const kcls = k => KIND[k] || 'k0';
   function wireChapters() {
     const v = $('#pmVideo'), chs = S.chs;
@@ -357,7 +382,16 @@
     { id: 'd9', date: '2026-11-08', member: 'YUSUKE', cat: '旅キャリ', result: '二次に進まず', plan: '', name: '見本 みさき', video: true, video_mb: 310, trans: true, has_memo: true },
     { id: 'd10', date: '2026-11-22', member: 'YUSUKE', cat: '旅キャリ', result: '二次 キャンセル', plan: '', name: '見本 りょう', video: true, video_mb: 280, trans: true, has_memo: false },
     { id: 'd11', date: '2026-12-03', member: 'HIROE', cat: '旅キャリ', result: '二次面談 予定', plan: '', name: '見本 えり', video: true, video_mb: 260, trans: true, has_memo: true },
-    { id: 'd12', date: '2026-10-02', member: 'YUSUKE', cat: '旅キャリ', result: '未確定', plan: '', name: '見本 たみ', video: true, video_mb: 240, trans: false, has_memo: false }
+    { id: 'd12', date: '2026-10-02', member: 'YUSUKE', cat: '旅キャリ', result: '未確定', plan: '', name: '見本 たみ', video: true, video_mb: 240, trans: false, has_memo: false },
+    { id: 'm1', date: '2026-12-16', member: 'チーム', cat: '定例会議', result: '', plan: '', name: '営業MTG（質問回答・紹介ページ・録画の目次）', video: true, video_mb: 900, trans: true, has_memo: false, has_chapters: true },
+    { id: 'm2', date: '2026-12-02', member: 'チーム', cat: '定例会議', result: '', plan: '', name: '旅キャリセールスチームMTG（11月の数字振り返り・12月の動き方）', video: true, video_mb: 1100, trans: true, has_memo: false, has_chapters: false }
+  ];
+  const DEMO_MTG_CH = [
+    { t: 120, title: '始まり・今日の流れ', note: '参加メンバーの紹介と、今日は質問に答えていく流れを共有', kind: '共有', star: false },
+    { t: 610, title: '質問：海外イベントの実例', note: 'メンバーが海外の展示会や現地のアポに一緒に回った例を3つ紹介。見せ方も共有', kind: '質問', who: 'みほん', star: true },
+    { t: 1180, title: '根拠をまとめたページ', note: '面談で話したことの根拠（声・やりとり・カリキュラム）を1か所にまとめると決定', kind: '決定', star: true },
+    { t: 1650, title: '質問：動画視聴後の提出率', note: '見る理由と期限の伝え方を先に作る返しを共有', kind: '質問', who: 'みほん', star: false },
+    { t: 2300, title: '次回までにやること', note: 'ページの項目出しと、録画の目次づくり', kind: '宿題', star: false }
   ];
   const DEMO_VIDEO = () => new URLSearchParams(location.search).get('pmvideo') || '';   // 見本で動画を試すとき ?pmvideo=…（ふだんは空）
   const DEMO_CH = [
@@ -381,7 +415,7 @@
   const DEMO_MEMO = '## 1. 結論\n- **成約**。決め手は「1年後の働き方」が具体的に描けたこと\n## 4. 結果の見立てと根拠\n- 費用の不安は、分割の例を先に見せて解消\n## 5. 担当者の進め方\n- 良かった点：最初の10分を聞く時間にあてた\n- 次に良くなる点：家族への説明の材料を最後に渡す';
   const DEMO_VTT = 'data:text/plain;charset=utf-8,' + encodeURIComponent('WEBVTT\n\n1\n00:00:05.000 --> 00:00:09.000\n担当: 今日はよろしくお願いします\n\n2\n00:01:12.000 --> 00:01:18.000\nお客様: 費用とローンのことが一番不安です\n\n3\n00:12:40.000 --> 00:12:47.000\n担当: 家族に相談するときの材料もお渡ししますね\n');
   function demo(b) {
-    if (b && b.id) { const m = DEMO_LIST.find(x => x.id === b.id); return Promise.resolve(m ? { ok: true, meeting: Object.assign({}, m, { memo: m.has_memo ? DEMO_MEMO : '', video_url: DEMO_VIDEO(), trans_url: m.trans ? DEMO_VTT : '', chapters: m.trans ? (m.result === '成約' || m.result === '失注' ? { chapters: DEMO_CH, review: DEMO_RV[m.result] } : DEMO_CH) : [] }) } : { ok: false, error: 'state' }); }
+    if (b && b.id) { const m = DEMO_LIST.find(x => x.id === b.id); return Promise.resolve(m ? { ok: true, meeting: Object.assign({}, m, { memo: m.has_memo ? DEMO_MEMO : '', video_url: DEMO_VIDEO(), trans_url: m.trans ? DEMO_VTT : '', chapters: isMtg(m) ? (m.has_chapters ? DEMO_MTG_CH : []) : m.trans ? (m.result === '成約' || m.result === '失注' ? { chapters: DEMO_CH, review: DEMO_RV[m.result] } : DEMO_CH) : [] }) } : { ok: false, error: 'state' }); }
     return Promise.resolve({ ok: true, updated: '2026-12-07 03:30', meetings: DEMO_LIST });
   }
 
