@@ -1798,6 +1798,11 @@ function formHtml() {
       '<div id="gapNote">' + gapHtml() + '</div>' +
       '<div class="note" style="margin:0">送ると、二次面談のカレンダーに90分の予定を入れ、担当をゲストに招待します。</div></div>';
   }
+  // 旅キャリ：二次面談の前に動画6本を送る「動画の日」（任意・お客様とその場で決める・Sales GO!-057）
+  if (tabi && s.date && m.kind !== 'tabi2') {
+    h += '<div class="q"><div class="qt">📺 動画の日（1本目が届く日時）<small style="font-weight:500">（お客様と決める・決めていなければ空で）</small></div><div class="row2"><input type="date" data-f="seminar_date" value="' + esc(f.seminar_date || '') + '"><input type="time" step="300" data-f="seminar_time" value="' + esc(f.seminar_time || '') + '"></div>' +
+      '<div class="note" style="margin:0">8:00〜21:59 で。6本が約1日かけて届くので、二次面談の1日以上前がおすすめ（近いと残りの動画は送りません）。' + (((D.features || {}).tabi_seminar === 'on') ? '決めると旅キャリLINEから、動画の日のご案内・前日20時・その日から短い動画6本（広告のLINE登録後24時間の動画・夜は朝に回す）・返信がなければ感想のお願い が自動で届きます。返信が来たかは二次面談の行に出ます。' : 'いまはまだ自動では届きません（切り替えたらお知らせします）。日時は入れておくと、切り替えのあと自動の対象になります。') + '</div></div>';
+  }
   // 広告：次回の商談
   if (!tabi) {
     const nx = f.next || (s.next ? 'あり' : 'なし');
@@ -1867,6 +1872,13 @@ function checkReport() {
       const d = f.second_date && f.second_time ? parse(f.second_date + ' ' + f.second_time) : null;
       if (!d) e.push('二次面談の日付と開始時間を入れてください'); else if (d < new Date(now.getTime() - 300000)) e.push('二次面談の日時が過去になっています');
       if (!(f.second_member || m.member)) e.push('二次面談の担当を選んでください');
+      if (m.kind !== 'tabi2' && (f.seminar_date || f.seminar_time)) {
+        const w = f.seminar_date && f.seminar_time ? parse(f.seminar_date + ' ' + f.seminar_time) : null;
+        if (!w) e.push('動画の日の日付と時間を両方入れてください（決めていなければ両方空で）');
+        else if (w.getHours() < 8 || w.getHours() >= 22) e.push('動画の日の時間は 8:00〜21:59 で入れてください（夜はLINEを送らないため）');
+        else if (w < new Date(now.getTime() - 300000)) e.push('動画の日が過去になっています');
+        else if (d && w > new Date(d.getTime() - 3 * 3600000)) e.push('動画の日は、二次面談の3時間以上前にしてください');
+      }
     }
   } else {
     const nx = f.next || (s.next ? 'あり' : 'なし');
@@ -1883,6 +1895,7 @@ function checkReport() {
 function payload() {
   const m = REP.m, f = REP.f, s = spec(), tabi = m.project === '旅キャリ', p = { project: m.project, result: f.result };
   if (tabi && s.date) Object.assign(p, { second_date: f.second_date, second_time: f.second_time, second_member: f.second_member || m.member });
+  if (tabi && s.date && m.kind !== 'tabi2' && f.seminar_date && f.seminar_time) Object.assign(p, { seminar_date: f.seminar_date, seminar_time: f.seminar_time });
   if (s.att) { const auto = rankOf(f.want, f.pay); Object.assign(p, { want: f.want, pay: f.pay, rank: f.rank || auto, rank_auto: auto }); }
   if (s.reason) { p.lost_reason = f.lost_reason; if (f.lost_reason === 'その他') p.lost_reason_note = String(f.lost_reason_note || '').trim(); }
   if (!tabi) { const nx = f.next || (s.next ? 'あり' : 'なし'); p.next = nx; if (nx === 'あり') Object.assign(p, { next_date: f.next_date, next_time: f.next_time }); }
@@ -1900,6 +1913,7 @@ function confirmReport() {
     '<div class="conf">' + line('面談', (m.applicant_id ? (m.kind === 'tabi2' ? '@' + instaKey(m.insta || m.name) : m.name + 'さん') + '・' + mdt(m.start) : '一覧にない旅キャリの面談')) +
     line('案件', m.project) + line('インスタ', p.insta ? '@' + p.insta : '') + line('結果', p.result) +
     line('二次面談', p.second_date ? mdt(p.second_date + ' ' + p.second_time) + '〜・担当 ' + p.second_member : '') +
+    line('動画の日', p.second_date ? (p.seminar_date ? mdt(p.seminar_date + ' ' + p.seminar_time) + (((parse(p.second_date + ' ' + (p.second_time || '00:00')) || 0) - (parse(p.seminar_date + ' ' + p.seminar_time) || 0) < 24 * 3600000) ? '（⚠ 二次面談まで1日ないので、6本全部は届きません）' : '') : 'まだ決めていない（前に入れた日があればそのまま）') : '') +
     line('次回の商談', p.next === 'あり' ? mdt(p.next_date + ' ' + p.next_time) + '〜' : (p.next === 'なし' ? 'なし' : '')) +
     line('リード区分', p.rank ? p.rank + (p.rank !== p.rank_auto ? '（手で直した・自動は ' + p.rank_auto + '）' : '') + '：' + DEFS[p.rank] : '') +
     line('気持ち・決済', p.want ? p.want + '・' + p.pay : '') + line('理由', p.lost_reason ? p.lost_reason + (p.lost_reason_note ? '：' + p.lost_reason_note : '') : '') +
