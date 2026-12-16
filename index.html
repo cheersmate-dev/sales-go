@@ -115,6 +115,7 @@ main { max-width: 720px; margin: 0 auto; padding: 14px 16px calc(150px + env(saf
 .focus-back span { font-size: 22px; line-height: 1; margin-top: -2px; }
 .focus-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; color: var(--head); font-size: 16px; }
 .focus-h b { font-weight: 900; }
+.card.deep-hit { outline: 3px solid var(--accent); outline-offset: 2px; scroll-margin-top: 140px; }   /* Chatwork のリンクで開いた人（Sales GO!-058） */
 .focus-all { margin-top: 6px; }
 .pad { padding: 12px 14px; }
 .empty { color: var(--sub); text-align: center; padding: 22px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
@@ -661,6 +662,15 @@ let KEY = '';
   if (m) { KEY = m[1]; ls.set('key', KEY); }
   else KEY = ls.get('key', '');
 })();
+// ---- Chatwork から、その人の画面へ直接（Sales GO!-058・2026-12-16 SHUHEY「日程の相談のとき、Chatwork から飛んでくる人の直接のURLを」） ----
+// ?a=<面談ID> → その人の面談カード（ほかの担当の面談なら、そのコメント欄）／?f=<LINEの友だちID> → LINE GO! のその方のトーク（無ければ面談カード）。
+// 合言葉はURLに入れない（この端末に覚えた合言葉で開く）。開けたらアドレスから消す（読み直しで同じ所へ飛ばないように）
+const DEEP_ID = /^[A-Za-z0-9_-]{1,64}$/;
+let DEEP = (() => {
+  const a = String(params.get('a') || ''), f = String(params.get('f') || '');
+  const o = { a: DEEP_ID.test(a) ? a : '', f: DEEP_ID.test(f) ? f : '' };
+  return o.a || o.f ? o : null;
+})();
 
 // ---- 報告の項目（backend/report_model.py・lead_rank.py と同じ。変えるときは両方） ----
 const TABI = {
@@ -964,7 +974,7 @@ function renderMeet() {
 function teamHtml() {
   const all = teamRows(), t = all.filter(r => (r.comments || []).length && !TEAM_PICK[r.applicant_id]);
   const un = t.reduce((n, r) => n + (+r.comments_unread || 0), 0);
-  const card = r => '<div class="card open" data-tc="' + esc(r.applicant_id) + '"><div class="row" style="cursor:default"><div class="tp"><span class="nm">' + custName(r) + '</span><span class="when">' + esc(mdt(r.start)) + '</span></div>' +
+  const card = r => '<div class="card open' + (r.applicant_id === DEEP_HIT ? ' deep-hit' : '') + '" data-tc="' + esc(r.applicant_id) + '"><div class="row" style="cursor:default"><div class="tp"><span class="nm">' + custName(r) + '</span><span class="when">' + esc(mdt(r.start)) + '</span></div>' +
       '<div class="sub">担当 ' + esc(honor(r.member) || '未確認') + '・' + esc(r.project || '') + '</div></div><div class="actions" style="display:block">' + cmtHtml(r) + '</div></div>';
   let h = t.length ? '<details class="more team-cmt"' + (TEAM_OPEN ? ' open' : '') + '><summary>💬 ほかの担当の面談のコメント ' + t.length + '件' + (un ? '<span class="badge new" style="margin-left:6px">新着 ' + un + '</span>' : '') + '</summary>' +
     t.map(card).join('') + '</details>' : '';
@@ -1011,6 +1021,34 @@ function goMeet(id, from) {
   FOCUS = id; OPEN = id; FP = ''; FOCUS_FROM = from || TAB;
   try { history.pushState({ focus: 1 }, ''); } catch (e) {}
   showTab('meet');
+}
+// Chatwork のリンク（?a= / ?f=）で開いたとき、その人の所へ（Sales GO!-058）。LINE のトークは LINE GO! の読み込みを待ってから
+let DEEP_HIT = '';   // ほかの担当の面談をリンクで開いたとき、そのカードに枠をつける
+async function openDeep() {
+  const d = DEEP; DEEP = null; if (!d || !D) return;
+  try { const q = new URLSearchParams(location.search); q.delete('a'); q.delete('f'); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); } catch (e) {}
+  const fidOfRow = r => { const m = String((r && r.talk_url) || '').match(/#([A-Za-z0-9_-]{6,})$/); return m ? m[1] : ''; };
+  const mine = d.a ? meetingById(d.a) : d.f ? rowsAll().find(r => fidOfRow(r) === d.f) : null;
+  if (d.f && window.LG && LG.on()) {
+    if (!(LG.state && LG.state.D)) toast('LINE のトークを開いています…', 'info', 2500);
+    await Promise.race([LG.ready(), sleep(15000)]);
+    if (LG.openFid(d.f)) return;
+  }
+  if (mine) { goMeet(mine.applicant_id, 'today'); cmtOpened(mine.applicant_id); return; }
+  const team = d.a ? teamRows().find(t => t.applicant_id === d.a) : null;
+  if (team) {   // ほかの担当の面談：コメントの欄を開いて、その人のところへ
+    showTab('meet');
+    if ((team.comments || []).length) TEAM_OPEN = true; else { TEAM_PICK[team.applicant_id] = 1; TEAM_NEW_OPEN = true; }
+    DEEP_HIT = team.applicant_id; cmtOpened(team.applicant_id); renderMeet();
+    const el = document.querySelector('[data-tc="' + team.applicant_id + '"]');
+    if (el) el.scrollIntoView({ block: 'start' });
+    return;
+  }
+  const why = FM ? 'いま選んでいる担当の画面に出ていません。担当の絞り込みを外して開き直してください'
+    : d.f && !(window.LG && LG.on()) ? 'LINE GO! がいま使えないので、トークを開けませんでした。Chatwork の「トーク」のリンクから見てください'
+    : d.f ? 'LINE のトークの一覧にも、あなたの面談にも出ていません（ほかの担当の方か、少し前の連絡かもしれません）。Chatwork の「トーク」のリンクから見てください'
+    : 'いまの画面に出ていません（2週間より先・前の面談か、もう済んだ面談かもしれません）';
+  toast('この方は、' + why.replace(/^この方は、/, ''), 'warn', 7000);
 }
 function leaveFocus() {
   const to = FOCUS_FROM === 'line' ? 'line' : FOCUS_FROM && FOCUS_FROM !== 'meet' ? FOCUS_FROM : 'today';
@@ -2665,6 +2703,7 @@ else {
   load().then(() => {
     if (!D) return;
     showTab(TAB);
+    if (DEEP) openDeep();
     if (DEMO && params.get('open')) { OPEN = params.get('open'); renderMeet(); if (!params.get('keepnew')) cmtOpened(OPEN); }
     if (DEMO && params.get('report')) startReport(params.get('report'));
     if (DEMO && params.get('bot') === '1') openBot();
