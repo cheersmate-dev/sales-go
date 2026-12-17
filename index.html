@@ -665,7 +665,7 @@ let KEY = '';
   else KEY = ls.get('key', '');
 })();
 // ---- Chatwork から、その人の画面へ直接（Sales GO!-058・2026-12-16 SHUHEY「日程の相談のとき、Chatwork から飛んでくる人の直接のURLを」） ----
-// ?a=<面談ID> → その人の面談カード（ほかの担当の面談なら、そのコメント欄）／?f=<LINEの友だちID> → LINE GO! のその方のトーク（無ければ面談カード）。
+// ?a=<面談ID> → その人の面談カード（ほかの担当の面談なら、そのコメント欄）／?f=<LINEの友だちID> → LINE GO! のその方のトーク（広告→旅キャリの順・Sales GO!-060。無ければ面談カード）。
 // 合言葉はURLに入れない（この端末に覚えた合言葉で開く）。開けたらアドレスから消す（読み直しで同じ所へ飛ばないように）
 const DEEP_ID = /^[A-Za-z0-9_-]{1,64}$/;
 let DEEP = (() => {
@@ -1033,8 +1033,10 @@ async function openDeep() {
   const mine = d.a ? meetingById(d.a) : d.f ? rowsAll().find(r => fidOfRow(r) === d.f) : null;
   if (d.f && window.LG && LG.on()) {
     if (!(LG.state && LG.state.D)) toast('LINE のトークを開いています…', 'info', 2500);
-    await Promise.race([LG.ready(), sleep(15000)]);
+    const tl = window.TL && TL.on() && TL.ready ? TL : null;   // 旅キャリの LINE（Sales GO!-060：旅キャリの方も ?f= でトークへ）
+    await Promise.race([Promise.all([LG.ready(), tl ? tl.ready() : null]), sleep(15000)]);
     if (LG.openFid(d.f)) return;
+    if (tl && tl.openFid(d.f)) return;
   }
   if (mine) { goMeet(mine.applicant_id, 'today'); cmtOpened(mine.applicant_id); return; }
   const team = d.a ? teamRows().find(t => t.applicant_id === d.a) : null;

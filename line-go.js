@@ -116,6 +116,7 @@
   // その方のトークを開く（?f=<友だちID>・Sales GO!-058）。一覧に無ければ false（呼んだ側が面談カードを探す）
   function openFid(fid) {
     if (!on() || !LG.D || !th(fid)) return false;
+    if (window.TL && TL.toAd) TL.toAd();   // 旅キャリに切り替えたままだと広告のトークが出ないので（Sales GO!-060）
     LG.sel = fid; LG.sub = 'talk'; LG.showing = true; LG.fil = 'all';
     if (window.innerWidth < 1000) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} }
     if (TAB !== 'line') showTab('line'); else view();
