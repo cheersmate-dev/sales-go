@@ -1033,10 +1033,10 @@ async function openDeep() {
   const mine = d.a ? meetingById(d.a) : d.f ? rowsAll().find(r => fidOfRow(r) === d.f) : null;
   if (d.f && window.LG && LG.on()) {
     if (!(LG.state && LG.state.D)) toast('LINE のトークを開いています…', 'info', 2500);
-    const tl = window.TL && TL.on() && TL.ready ? TL : null;   // 旅キャリの LINE（Sales GO!-060：旅キャリの方も ?f= でトークへ）
-    await Promise.race([Promise.all([LG.ready(), tl ? tl.ready() : null]), sleep(15000)]);
+    await Promise.race([LG.ready(), sleep(15000)]);
     if (LG.openFid(d.f)) return;
-    if (tl && tl.openFid(d.f)) return;
+    const tl = window.TL && TL.on() && TL.ready ? TL : null;   // 広告に無ければ旅キャリの LINE（Sales GO!-060：旅キャリの方も ?f= でトークへ）
+    if (tl) { await Promise.race([tl.ready(), sleep(15000)]); if (tl.openFid(d.f)) return; }
   }
   if (mine) { goMeet(mine.applicant_id, 'today'); cmtOpened(mine.applicant_id); return; }
   const team = d.a ? teamRows().find(t => t.applicant_id === d.a) : null;

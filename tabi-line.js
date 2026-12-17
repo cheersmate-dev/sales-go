@@ -27,19 +27,18 @@
   async function load() {
     if (!on()) { TL.D = null; readyDone(); return; }
     if (TL.loading) return; TL.loading = true;
-    const j = await api('tabi_line_inbox', isAdmin() && FM ? { who: FM } : {});
-    TL.loading = false;
-    if (!j || !j.ok) { TL.err = errMsg(j || {}); } else { TL.err = ''; TL.D = j; }
+    try {
+      const j = await api('tabi_line_inbox', isAdmin() && FM ? { who: FM } : {});
+      if (!j || !j.ok) { TL.err = errMsg(j || {}); } else { TL.err = ''; TL.D = j; }
+    } finally { TL.loading = false; readyDone(); }
     if (TAB === 'line' && window.LG) LG.view();
-    readyDone();
   }
   // 旅キャリの方のトークを開く（?f=<友だちID>・Sales GO!-060）。一覧に無ければ false（呼んだ側が面談カードを探す）
   function openFid(fid) {
     if (!on() || !TL.D || !th(fid)) return false;
     TL.src = 'tabi'; try { sessionStorage.setItem(KEY, TL.src); } catch (x) {}
     TL.sel = fid; TL.showing = true; TL.fil = 'all'; TL.jst = null;
-    if (window.innerWidth < 1000) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} }
-    if (TAB !== 'line') showTab('line'); else if (window.LG) LG.view();
+    if (TAB !== 'line') showTab('line'); else if (window.LG) LG.view();   // 戻るは画面の「一覧」で（旅キャリのトークは履歴を積まない作りのまま）
     window.scrollTo(0, 0); return true;
   }
   // 広告の方のトークを開くときは、切り替えを「広告」に戻す（LINE GO! の openFid から）
