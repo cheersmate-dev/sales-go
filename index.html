@@ -710,6 +710,7 @@ const OPS = {
     '済んだら、下の文を旅キャリ公式LINEからお客様へ1通だけ送ります（◯◯ はお名前に入れかわります）', '取り直しの予約が入ると #登録速報 に【日程変更】が自動で出ます（この画面からは二度知らせません）']],
   resched_wait: ['日程変更待ちにする（報告しない）', ['この面談を「📅 日程変更待ち」にして、報告を求めないようにします', 'リマインドを止めます', '期限は今から3日。過ぎても決まらなければ Chatwork でお知らせします', 'お客様が変更リンクで選び直したら自動で外れます。日時を決めたら「手動で日程変更した」を押してください', 'お客様へは何も送りません']],
   ext_move: ['登録の日時を変える', ['一覧・顧客マスター・カレンダーの日時を新しい日時に直します', 'Zoom の案内を新しい日時に組み直します', '日時が変わったお知らせは送りません（担当から伝えてください）']],
+  seminar_day: ['動画の日を入れる', []],   // 旅キャリ二次面談の前の動画6本（GB-20261218-0077・Sales GO!-063）。中身は askOp で
   ext_cancel: ['登録を取り消す', ['一覧から外します', 'カレンダーの予定は消さずに【キャンセル】と表示します', 'まだ届いていない自動の案内を止めます', '取り消しのお知らせは送りません（担当から伝えてください）']]
 };
 
@@ -1348,6 +1349,13 @@ function card(r) {
     if (r.report === 'done' && reportOnce() && !isAdmin()) h += '<div class="note" style="margin:0 0 10px">この面談は報告済みです。出し直すときは、理由を添えて管理者に頼んでください。</div>';   // 報告は1回だけ（段3）
     else h += '<div class="act"><button class="go" type="button" data-go-report="' + esc(id) + '">' + (r.report === 'done' ? (reportOnce() ? '報告を出し直す（管理者・理由が要ります）' : '報告を直す') : 'この面談の報告をする') + '</button></div>';
   }
+  if (r.project === '旅キャリ' && r.kind === 'tabi2' && parse(r.manual_new_start || r.start) > nowD()) {   // 動画の日をあとから入れる・変える（GB-20261218-0077・Sales GO!-063）：一次面談の報告を先に出した方も、ここで入れられる
+    h += '<div class="act"><h3>📺 動画の日（二次面談の前に動画6本）</h3>' +
+      '<div class="note" style="margin:0 0 6px">一次面談の報告で入れていないとき・変えるときに。お客様と決めた、1本目が届く日時を入れてください（8:00〜21:59・二次面談の1日以上前がおすすめ）。</div>' +
+      '<div class="row2"><input type="date" data-dt="sdd_' + esc(id) + '" value="' + esc(DT['sdd_' + id] || '') + '" aria-label="動画の日の日付"><input type="time" step="300" data-dt="sdt_' + esc(id) + '" value="' + esc(DT['sdt_' + id] || '') + '" aria-label="動画の日の時間"></div>' +
+      '<button class="go second" type="button" data-op="seminar_day"' + dis + '>動画の日を入れる</button>' +
+      '<div class="note">' + (((D.features || {}).tabi_seminar === 'on') ? 'お客様へは、旅キャリLINEから動画の日のご案内・前日20時・その日から動画6本が自動で届きます（前に入れた日と違えば、変更のご案内）。' : 'いまはまだ自動では届きません。入れておくと、切り替えのあと自動の対象になります。') + '</div></div>';
+  }
   if (window.RecFb) h += RecFb.cardBtn(r);   // 🎬 録画を出す（Sales GO!-046・2026-12-09）
   if (r.project === '旅キャリ' && r.tabi_ops) {   // 旅キャリのキャンセル・日程変更（受け口が me の tabi_ops で許したときだけ・2026-11-27 Sales GO!-004）
     const t2w = !!(D.features && (D.features.op_tabi2_write === true || D.features.op_tabi2_write === 'on'));   // 二次面談の書き込み（段3・Mac mini の second_write と合わせて入れる）
@@ -1500,6 +1508,17 @@ function askOp(op, id) {
       : tabiRemindOn()
         ? ['いまの日時のリマインドを止めます', '新しい日時でリマインドを組み直します（日時と Zoom 入り・担当の Zoom）', '担当のカレンダーに新しい日時の予定を入れ、共有顧客リストの面談予約日を直します', 'UTAGE（旅キャリ側）の予約そのものは元の日時のまま残ります', '旅キャリのチャンネル（#アポ獲得速報・#登録速報）に日程変更を知らせます', 'お客様へいますぐ送るものはありません（日時が変わったことは担当から一言伝えてください）']
         : ['新しい日時を記録して、いまの日時のリマインドを止めます', 'UTAGE（旅キャリ側）の予約そのものは元の日時のまま残ります', '旅キャリのチャンネル（#アポ獲得速報・#登録速報）に日程変更を知らせます', 'お客様へは何も送りません（新しい日時と Zoom は担当から伝えてください）'];
+  }
+  if (op === 'seminar_day') {   // 動画の日（Sales GO!-063）：日付と時間の両方・8〜22時・これから・二次面談の3時間以上前（中継でも同じに確かめる）
+    const dv = DT['sdd_' + id] || '', tv = DT['sdt_' + id] || '', w = parse(dv + ' ' + tv), sec = parse(r.manual_new_start || r.start);
+    const box = $('input[data-dt="' + CSS.escape('sdd_' + id) + '"]');
+    if (!dv || !tv || !w) { nudge(box, '動画の日の日付と時間を両方入れてください'); return; }
+    if (w.getHours() < 8 || w.getHours() >= 22) { nudge(box, '動画の日の時間は 8:00〜21:59 で入れてください（夜はLINEを送らないため）'); return; }
+    if (w < new Date(nowD().getTime() - 300000)) { nudge(box, '動画の日が過去になっています'); return; }
+    if (sec && w > new Date(sec.getTime() - 3 * 3600000)) { nudge(box, '動画の日は、二次面談の3時間以上前にしてください'); return; }
+    arg = dv + ' ' + tv.slice(0, 5); whoText += ' → 動画の日 ' + mdt(arg);
+    items = [((D.features || {}).tabi_seminar === 'on') ? 'この方の動画の日を ' + mdt(arg) + ' にします。旅キャリLINEから、動画の日のご案内・前日20時・その日から動画6本が自動で届きます' : 'この方の動画の日を ' + mdt(arg) + ' にします（いまはまだ自動では届きません）',
+      '前に入れた動画の日があれば、新しい日時に置きかえます（動画を送り始めたあとは、自動では変えません）', (sec && sec.getTime() - w.getTime() < 24 * 3600000) ? '⚠ 二次面談まで1日ないので、6本全部は届きません' : '報告・共有顧客リスト・カレンダーは変わりません'];
   }
   if (op === 'member') {
     const nm = MB[id] || '', nv = DT['m_' + id] || '', cur = String(r.member || '').toUpperCase();
@@ -1804,7 +1823,7 @@ function formHtml() {
   // 旅キャリ：二次面談の前に動画6本を送る「動画の日」（任意・お客様とその場で決める・Sales GO!-057）
   if (tabi && s.date && m.kind !== 'tabi2') {
     h += '<div class="q"><div class="qt">📺 動画の日（1本目が届く日時）<small style="font-weight:500">（お客様と決める・決めていなければ空で）</small></div><div class="row2"><input type="date" data-f="seminar_date" value="' + esc(f.seminar_date || '') + '"><input type="time" step="300" data-f="seminar_time" value="' + esc(f.seminar_time || '') + '"></div>' +
-      '<div class="note" style="margin:0">8:00〜21:59 で。6本が約1日かけて届くので、二次面談の1日以上前がおすすめ（近いと残りの動画は送りません）。' + (((D.features || {}).tabi_seminar === 'on') ? '決めると旅キャリLINEから、動画の日のご案内・前日20時・その日から短い動画6本（広告のLINE登録後24時間の動画・夜は朝に回す）とセミナーの映像ページ（公開3日）・返信がなければ感想のお願い が自動で届きます。返信が来たかは二次面談の行に出ます。' : 'いまはまだ自動では届きません（切り替えたらお知らせします）。日時は入れておくと、切り替えのあと自動の対象になります。') + '</div></div>';
+      '<div class="note" style="margin:0">8:00〜21:59 で。6本が約1日かけて届くので、二次面談の1日以上前がおすすめ（近いと残りの動画は送りません）。' + (((D.features || {}).tabi_seminar === 'on') ? '決めると旅キャリLINEから、動画の日のご案内・前日20時・その日から短い動画6本（広告のLINE登録後24時間の動画・夜は朝に回す）とセミナーの映像ページ（公開3日）・返信がなければ感想のお願い が自動で届きます。返信が来たかは二次面談の行に出ます。' : 'いまはまだ自動では届きません（切り替えたらお知らせします）。日時は入れておくと、切り替えのあと自動の対象になります。') + 'あとで決まったときは、面談タブの二次面談の行からも入れられます。</div></div>';
   }
   // 広告：次回の商談
   if (!tabi) {
