@@ -1965,6 +1965,13 @@ function setField(k, v) {
 
 // ---- 数字 ----
 // 旅キャリの4段（2026-12-02 Sales GO!-017）：一次は「旅キャリ 一次面談DB」、二次と成約は顧客マスター。順位はつけない
+// 旅キャリの二次面談は、結果（報告・「更新」）が入ったものだけ「実施」に数える。結果がまだの面談を数で出し、入れ方を案内する（GB-20261218-0078）
+function tabiPendingHtml(hist) {
+  const n = (hist || []).filter(x => x.project === '旅キャリ' && x.result === '未入力' && !x.rep && (!D.today || String(x.date) < D.today)).length;
+  if (!n) return '';
+  return '<div class="box y" style="margin-top:8px">旅キャリの二次面談（直近の履歴・きのうまで）で、結果がまだ入っていない面談が <b class="num">' + n + '</b> 件あります。結果が入るまで「二次面談 実施」と成約率に数えません。' +
+    '下の「これまでの面談」で「未入力」の行の「更新」から、成約・失注・保留（来なかった面談はキャンセル）を入れてください。成約（報告）は実施に数え、成約の数は契約・入金が確かめられてから増えます。</div>';
+}
 function tabiFlowHtml(t) {
   t = t || {};
   const st = [['一次面談 実施', t.first || 0], ['二次面談へ', t.to_second || 0], ['二次面談 実施', t.done || 0], ['成約', t.won || 0]];
@@ -2030,6 +2037,7 @@ function renderNum() {
   h += '<div class="sec-h"><h2>案件ごと</h2></div><div class="tw"><table class="t"><tr><th>案件</th><th>実施</th><th>成約</th><th>成約率</th></tr>' +
     ['広告', '旅キャリ'].map(p => { const x = bp[p] || { done: 0, won: 0 }; return '<tr><td>' + (p === '旅キャリ' ? '旅キャリ<small>二次面談</small>' : p) + '</td><td class="num">' + x.done + '</td><td class="num">' + x.won + '</td><td class="num">' + rate(x) + '%</td></tr>'; }).join('') + '</table></div>';
   h += tabiFlowHtml(bp['旅キャリ']);
+  h += tabiPendingHtml(st.history);
   h += simHtml(null);
   const rk = cur.ranks || {}, tot = ['A', 'B', 'C', 'D'].reduce((a, k) => a + (rk[k] || 0), 0);
   h += '<div class="sec-h"><h2>リード区分の割合</h2><span class="hint">面談をした人のうち</span></div><div class="tw"><table class="t"><tr><th>区分</th><th class="l">中身</th><th>人数</th><th>割合</th></tr>' +
@@ -2108,6 +2116,7 @@ function adminHtml() {
     h += '<div class="sec-h"><h2>旅キャリの流れ（' + esc(ymLabel(ym)) + '）</h2><span class="hint">担当は実際に面談した人</span></div><div class="tw"><table class="t"><tr><th>担当</th><th>一次実施</th><th>二次へ</th><th>二次実施</th><th>成約</th></tr>' +
       tf.map(([m, x]) => '<tr><td>' + esc(m) + '</td><td class="num">' + (x.first || 0) + '</td><td class="num">' + (x.to_second || 0) + '</td><td class="num">' + x.done + '</td><td class="num">' + x.won + '</td></tr>').join('') +
       '<tr><td><b>全員</b></td><td class="num"><b>' + sum('first') + '</b></td><td class="num"><b>' + sum('to_second') + '</b></td><td class="num"><b>' + sum('done') + '</b></td><td class="num"><b>' + sum('won') + '</b></td></tr></table></div>';
+    h += '<div class="note">旅キャリの「二次実施」は、二次面談の結果（成約・失注・保留）が入った面談だけを数えます。結果がまだの面談は、担当本人の数字タブの「これまでの面談」に「未入力」で出て、「更新」から入れられます。</div>';
   }
   const rr = a.rank_rates || [];
   if (rr.length) h += '<div class="sec-h"><h2>リード区分ごとの成約率</h2><span class="hint">担当者が付けた区分</span></div><div class="tw"><table class="t"><tr><th>区分</th><th>面談</th><th>成約</th><th>成約率</th></tr>' +
@@ -2621,7 +2630,7 @@ function demoData() {
   const ym = n => { const d = new Date(now.getFullYear(), now.getMonth() - n, 1); return d.getFullYear() + '-' + p2(d.getMonth() + 1); };
   const mk = (n, done, won, A, B, C, Dd, none, ad) => ({ ym: ym(n), done, won, rate: 0, ranks: { A, B, C, D: Dd, none }, by_project: { '広告': { done: ad[0], won: ad[1] }, '旅キャリ': { done: done - ad[0], won: won - ad[1], first: (done - ad[0]) * 3 + 1, to_second: (done - ad[0]) + 1 } } });
   const months = [mk(0, 9, 3, 3, 2, 2, 1, 1, [5, 2]), mk(1, 11, 3, 4, 3, 2, 1, 1, [7, 2]), mk(2, 8, 2, 2, 3, 1, 1, 1, [8, 2]), mk(3, 10, 3, 3, 3, 2, 1, 1, [10, 3]), mk(4, 7, 1, 1, 2, 2, 1, 1, [7, 1]), mk(5, 6, 1, 1, 2, 1, 1, 1, [6, 1])];
-  const hist = [[-1, '旅キャリ', '一次面談', '報告がまだ', ''], [-2, '広告', '', '検討中', 'B'], [-3, '旅キャリ', '二次面談', '成約', 'A'], [-5, '広告', '', '成約', 'A'], [-6, '旅キャリ', '一次面談', '二次面談決定', 'A'],
+  const hist = [[-1, '旅キャリ', '一次面談', '報告がまだ', ''], [-2, '広告', '', '検討中', 'B'], [-3, '旅キャリ', '二次面談', '成約', 'A'], [-5, '広告', '', '成約', 'A'], [-6, '旅キャリ', '一次面談', '二次面談決定', 'A'], [-7, '旅キャリ', '', '未入力', ''],
     [-8, '広告', '', '未成約', 'C'], [-9, '広告', '', '不参加・キャンセル', ''], [-12, '旅キャリ', '一次面談', '二次面談なし', 'D'], [-14, '広告', '', '成約', 'A'], [-17, '広告', '', '未成約', 'B']]
     .map(([n, p, s, r, k]) => ({ date: addDays(ymd(now), n), project: p, stage: s, result: r, rank: k }));
   const cm = ym(0) + '-';
