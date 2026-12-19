@@ -6,6 +6,7 @@
 // 公開リポジトリなので、データも秘密の値もここに書かない。index.html の esc・api・hm などを使う。
 (function () {
   'use strict';
+  const SGTalk = window.SGTalk || { list: ms => (ms || []).slice(), ev: () => '', last: ms => (ms || [])[(ms || []).length - 1] };   // line-go.js が読めなかったときも落ちない
   const TL = { src: 'ad', D: null, err: '', loading: false, sel: '', showing: false, listY: 0, fil: 'all', sending: {}, res: {}, asking: {}, jst: null, dup: null, sent: {} };
   const STAGES = ['友だち', '一次予約', '一次面談', '二次面談', '成約'];
   const KEY = 'sgo_tl_src';
