@@ -6,6 +6,7 @@
 // 公開リポジトリなので、データも秘密の値もここに書かない。index.html の esc・api・hm などを使う。
 (function () {
   'use strict';
+  const SGTalk = window.SGTalk || { list: ms => (ms || []).slice(), ev: () => '', last: ms => (ms || [])[(ms || []).length - 1] };   // line-go.js が読めなかったときも落ちない
   const TL = { src: 'ad', D: null, err: '', loading: false, sel: '', showing: false, listY: 0, fil: 'all', sending: {}, res: {}, asking: {}, jst: null, dup: null, sent: {} };
   const STAGES = ['友だち', '一次予約', '一次面談', '二次面談', '成約'];
   const KEY = 'sgo_tl_src';
@@ -82,7 +83,7 @@
     return x.flag === 'wait' ? '<span class="lg-chip f-human">返事まち</span>' : '';
   }
   function stCls(s) { return s === '成約' ? 'f-done' : s === '友だち' || !s ? 'f-none' : 'lg-st-m'; }
-  function lastText(x) { const ms = (TL.D.talks || {})[x.fid] || []; const m = ms[ms.length - 1]; return m ? (m.dir === 'out' ? 'こちら：' : '') + m.text : ''; }
+  function lastText(x) { const m = SGTalk.last((TL.D.talks || {})[x.fid]); return !m ? '' : SGTalk.ev(m) || (m.dir === 'out' ? 'こちら：' : '') + m.text; }
 
   function steps(t) {
     const s = Math.max(0, STAGES.indexOf(t.stage || '友だち'));
@@ -92,11 +93,12 @@
   function conv(t) {
     let h = '<div class="lg-conv-h"><div class="r1"><button type="button" class="lg-back" data-tl-back="1" aria-label="一覧にもどる"><span aria-hidden="true">‹</span> 一覧</button><h2>' + esc(nm(t)) + '</h2></div>' +
       '<div class="lg-stage-row">' + (t.booked ? '' : '<span class="lg-chip nobook">予約なし</span>') + '<span class="lg-chip ' + stCls(t.stage) + '">' + esc(t.stage || '友だち') + '</span></div>' + steps(t) + '</div>';
-    const ms = ((TL.D.talks || {})[t.fid] || []).concat(TL.sent[t.fid] || []);
+    const ms = SGTalk.list((TL.D.talks || {})[t.fid]).concat(TL.sent[t.fid] || []);
     if (ms.length) {
       let day = '';
       h += '<section class="lg-chat" aria-label="トーク"><div class="lg-chat-h"><b>トーク</b><span>最新' + ms.length + '通</span></div><div class="lg-chat-b" id="tlChat">' +
         ms.map(m => { const d = String(m.at).slice(0, 10), sep = d !== day ? '<div class="lg-day">' + esc(md(d)) + '</div>' : ''; day = d;
+          if (SGTalk.ev(m)) return sep + '<div class="lg-ev">' + esc(hm(m.at)) + ' ' + esc(SGTalk.ev(m)) + '</div>';
           return sep + '<div class="lg-b ' + (m.dir === 'out' ? 'out' : 'in') + (m.kind !== 'text' ? ' k' : '') + (m.st ? ' tl-' + m.st : '') + '"><p>' + esc(m.text) + '</p><time>' + esc(m.st === 'wait' ? '送っています…' : m.st === 'ng' ? '送れませんでした' : hm(m.at)) + '</time></div>'; }).join('') +
         '</div>' + (t.talk_url ? '<a class="lg-utage" href="' + esc(t.talk_url) + '" target="_blank" rel="noopener noreferrer">' + (canSend() ? 'もっと前のやり取りは' : 'もっと前のやり取り・返信は') + ' UTAGE（旅キャリ側）のトークで</a>' : '') + '</section>';
     } else {
@@ -250,7 +252,7 @@
       talks: {
         Tfdemo1: k([['out', -1, 19, 0, '友だち追加ありがとうございます！旅をしながら働く「旅キャリ」のご案内です✈️'], ['in', -1, 19, 30, '面談の予約をしました！よろしくお願いします'],
           ['out', 0, 9, 0, 'ご予約ありがとうございます！明日20時からの面談、Zoomでお待ちしています😊'], ['in', 0, 12, 40, '当日はスマホからでも参加できますか？']]),
-        Tfdemo2: k([['out', -1, 10, 0, '友だち追加ありがとうございます！'], ['in', 0, 11, 5, '海外を回りながらできる仕事に興味があります。まず何をすればいいですか？']]),
+        Tfdemo2: k([['out', -1, 10, 0, '友だち追加ありがとうございます！'], ['out', -1, 10, 0, '', 'richmenuswitch'], ['in', -1, 10, 0, '［メッセージ］', 'follow'], ['in', 0, 11, 5, '海外を回りながらできる仕事に興味があります。まず何をすればいいですか？']]),
         Tfdemo3: k([['out', 0, 9, 0, '二次面談の日程のご案内です'], ['in', 0, 9, 30, '［スタンプ］', 'sticker']])
       } };
   }

@@ -3,6 +3,16 @@
 // 受け口の line_inbox（読むだけ）・line_decide（ボタン4つ）・line_seed（スキルの芽）を使う。受け口の SGO_FEATURES の line_go が off ならタブごと出さない。
 // 名前・本文の全文はここに来ない（要約30字・案の名前は「◯◯」）。全文は UTAGE のトークで見る。公開リポジトリなので、データも秘密の値もここに書かない。
 // index.html のあとで呼ばれる関数だけを置く（D・api・esc などは index.html のもの）。
+// トークの「出来事」（友だち追加・ブロック）は吹き出しでなく真ん中に小さく。メニューの切り替えは出さない（GB-20261219-0082・Sales GO!-064）
+// 前は［メッセージ］の吹き出しになり、お客様の文が見えないように見えた。tabi-line.js も使う
+window.SGTalk = (function () {
+  const EV = { follow: '友だちになりました', unfollow: 'ブロックされました' }, HIDE = { richmenuswitch: 1 };
+  const list = ms => (ms || []).map((m, i) => [m, i]).filter(x => !HIDE[x[0].kind])
+    .sort((a, b) => String(a[0].at) < String(b[0].at) ? -1 : String(a[0].at) > String(b[0].at) ? 1 : ((a[0].kind === 'follow' ? 0 : 1) - (b[0].kind === 'follow' ? 0 : 1)) || a[1] - b[1]).map(x => x[0]);
+  const ev = m => EV[m && m.kind] || '';
+  const last = ms => { const l = list(ms); return l[l.length - 1]; };
+  return { list, ev, last };
+})();
 (function () {
   'use strict';
   const LG = { more: {}, asking: {}, D: null, sub: 'talk', sel: '', fil: 'all', showing: false, err: '', loading: false, late: {}, refused: {}, dup: {}, edit: '', pend: {}, busy: '' };
@@ -233,7 +243,7 @@
     let h = '<div class="lg-conv-h"><div class="r1"><button type="button" class="lg-back" data-lg-back="1" aria-label="一覧にもどる"><span aria-hidden="true">‹</span> 一覧</button><h2>' + esc(name(t)) + '</h2>' +
       (t.applicant_id && meetingById(t.applicant_id) ? '<button type="button" class="lg-card-go" data-go-meet="' + esc(t.applicant_id) + '" data-from="line">面談カード <span aria-hidden="true">›</span></button>' : '') +   // その人の面談カードへ直接（Sales GO!-012）
       '</div>' + (window.CaseAsk ? CaseAsk.btn({ aid: t.applicant_id, fid: t.fid, title: (meetingById(t.applicant_id) || {}).name || t.line_name || '' }, 'sm') : '') + (t.stage || !booked(t) ? '<div class="lg-stage-row">' + noBook(t) + (t.stage ? '<span class="lg-chip ' + stCls(t.stage) + '">' + esc(t.stage) + '</span>' : '') + '</div>' : '') + '<ol class="lg-steps" aria-label="この方の歩み">' + steps + '</ol></div>';
-    const ms = (LG.D.talks && LG.D.talks[t.fid]) || [], pd = pendOf(t.fid, ms);
+    const ms = SGTalk.list(LG.D.talks && LG.D.talks[t.fid]), pd = pendOf(t.fid, ms);
     const chip = v => v && !NOISE[v] ? '<span class="lg-chip">' + esc(v) + '</span>' : '';   // 「その他」「関係なし」は出さない（2026-11-28）
     if (ms.length || pd.length) {   // トークの中身（最新20通・2026-11-28 SHUHEY）＋送ったばかりの吹き出し（Sales GO!-016）
       let day = '';
@@ -242,6 +252,7 @@
       const older = cut ? '<button type="button" class="lg-older" data-lg-more="' + esc(t.fid) + '">▲ 前のやり取りを見る（' + cut + '通）</button>' : '';
       h += '<section class="lg-chat" aria-label="トーク"><div class="lg-chat-h"><b>トーク</b><span>' + (ms.length ? '最新' + ms.length + '通' : '送ったばかり') + '</span>' + chip(t.intent) + chip(t.action) + '</div><div class="lg-chat-b" id="lgChat">' + older +
         ms.slice(cut).map(m => { const d = String(m.at).slice(0, 10), sep = d !== day ? '<div class="lg-day">' + esc(md(d)) + '</div>' : ''; day = d;
+          if (SGTalk.ev(m)) return sep + '<div class="lg-ev">' + esc(hm(m.at)) + ' ' + esc(SGTalk.ev(m)) + '</div>';
           return sep + '<div class="lg-b ' + (m.dir === 'out' ? 'out' : 'in') + (m.kind !== 'text' ? ' k' : '') + '"><p>' + esc(m.text) + '</p><time>' + esc(hm(m.at)) + '</time></div>'; }).join('') +
         pd.map(p => { const d = String(p.at).slice(0, 10), sep = d !== day ? '<div class="lg-day">' + esc(md(d)) + '</div>' : ''; day = d; return sep + pendBubble(p); }).join('') +
         '</div>' + (t.stop_reason ? '<div class="note">止めた理由：' + esc(t.stop_reason) + '</div>' : '') +
