@@ -695,9 +695,12 @@ const PAYS = [['すぐ払える', '一括でも支払える'], ['分割なら払
 const DEFS = { A: 'やりたい気持ちが強く、支払いもできる（分割を含む）', B: 'やりたい気持ちはあるが、あと一歩。支払いはできる',
   C: '「いつかやりたい」という憧れの段階。支払いはできる', D: '支払いができない、または目的がはっきりしない（対象外）' };
 function rankOf(w, p) { if (!w || !p) return ''; if (p === '払えない' || w === 'なんとなく') return 'D'; return { '強い': 'A', 'あと一歩': 'B', 'いつか': 'C' }[w] || ''; }
-function instaKey(s) { let t = String(s || '').trim(); const m = t.match(/instagram\.com\/([^/?#\s]+)/i); if (m) t = m[1]; return t.replace(/^@/, '').replace(/\s+/g, '').toLowerCase(); }
+function instaKey(s) { let t = String(s || '').trim(); const m = t.match(/instagram\.com\/([^/?#\s]+)/i); if (m) t = m[1]; return t.replace(/^@+/, '').replace(/\s+/g, '').toLowerCase(); }
 // インスタのユーザー名として読める値だけ（「不明」「なし」「-」などは無いもの＝報告でインスタ名を聞く・GB-20261221-0083）
-function okInsta(v) { return v && /^[a-z0-9._]{1,30}$/.test(instaKey(v)) ? v : ''; }
+const NOT_INSTA = ['none', 'unknown', 'fumei', 'humei', 'nashi', 'nasi', 'null', 'nil', 'na', 'nothing', 'tbd'];   // 中継の okInsta と同じ
+function okInsta(v) { const k = v ? instaKey(v) : ''; return k && /^(?=.*[a-z0-9])[a-z0-9._]{1,30}$/.test(k) && NOT_INSTA.indexOf(k.replace(/[._]/g, '')) < 0 ? v : ''; }
+// 二次面談の呼び名（インスタ名が読めなければ「インスタ名なし」）
+function tabi2Name(r) { const v = okInsta(r.insta) || okInsta(r.name); return v ? '@' + instaKey(v) : '（インスタ名なし）'; }
 
 // ---- 面談の操作（いまの面談スケジュールと同じ） ----
 const OPS = {
@@ -832,7 +835,7 @@ function reportOnce() { const v = D && D.features && D.features.report_once; ret
 function rowsAll() { return (D && D.meetings) || []; }
 function rowsVis() { return rowsAll().filter(r => (!FM || r.member === FM)); }
 function tagOf(r) { return '<span class="tag ' + (r.project === '旅キャリ' ? 'tabi' : 'ad') + '">' + esc(r.project) + '</span>'; }
-function custName(r) { return r.kind === 'tabi2' ? '@' + esc(instaKey(r.insta || r.name)) : esc(r.name) + ' さん'; }
+function custName(r) { return r.kind === 'tabi2' ? esc(tabi2Name(r)) : esc(r.name) + ' さん'; }
 function meetingById(id) { return rowsAll().find(r => r.applicant_id === id); }
 
 function render() {
@@ -1497,7 +1500,7 @@ function openFree(id) {
 
 function askOp(op, id) {
   const r = meetingById(id); if (!r) return;
-  let arg = '', items = OPS[op][1], whoText = (r.kind === 'tabi2' ? '@' + instaKey(r.insta || r.name) : r.name + 'さん') + '（' + mdt(r.start) + '・担当 ' + (r.member || '未確認') + '）';
+  let arg = '', items = OPS[op][1], whoText = (r.kind === 'tabi2' ? tabi2Name(r) : r.name + 'さん') + '（' + mdt(r.start) + '・担当 ' + (r.member || '未確認') + '）';
   if (op === 'reschedule' || op === 'ext_move') {
     const v = DT[id] || '';
     if (!v) { nudge($('input[data-dt="' + CSS.escape(id) + '"]'), '新しい日時を入れてください'); return; }
@@ -1934,7 +1937,7 @@ function confirmReport() {
   if (REP.errs.length) { renderReport(); const b = $('#repErrs .box'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   const p = payload(), m = REP.m, line = (k, v) => v ? '<div><span>' + esc(k) + '</span><span>' + esc(v) + '</span></div>' : '';
   openSheet('<div class="sh-top"><h3>この内容で送りますか</h3><button class="x" type="button" data-close>直す</button></div>' +
-    '<div class="conf">' + line('面談', (m.applicant_id ? (m.kind === 'tabi2' ? '@' + instaKey(m.insta || m.name) : m.name + 'さん') + '・' + mdt(m.start) : '一覧にない旅キャリの面談')) +
+    '<div class="conf">' + line('面談', (m.applicant_id ? (m.kind === 'tabi2' ? tabi2Name(m) : m.name + 'さん') + '・' + mdt(m.start) : '一覧にない旅キャリの面談')) +
     line('案件', m.project) + line('インスタ', p.insta ? '@' + p.insta : '') + line('結果', p.result) +
     line('二次面談', p.second_date ? mdt(p.second_date + ' ' + p.second_time) + '〜・担当 ' + p.second_member : '') +
     line('動画の日', p.second_date ? (p.seminar_date ? mdt(p.seminar_date + ' ' + p.seminar_time) + (((parse(p.second_date + ' ' + (p.second_time || '00:00')) || 0) - (parse(p.seminar_date + ' ' + p.seminar_time) || 0) < 24 * 3600000) ? '（⚠ 二次面談まで1日ないので、6本全部は届きません）' : '') : 'まだ決めていない（前に入れた日があればそのまま）') : '') +
@@ -1970,7 +1973,7 @@ async function sendReport() {
 function sentHtml() {
   const s = REP_SENT;
   return '<div class="card pad"><h2 style="margin:0 0 4px;font-size:18px;color:var(--head)">受け付けました</h2>' +
-    '<div class="note" style="margin:0">' + (s.m.applicant_id ? esc(s.m.kind === 'tabi2' ? '@' + instaKey(s.m.insta || s.m.name) : s.m.name + 'さん') + '・' : '') + esc(s.p.result) + (s.p.rank ? '・区分 ' + esc(s.p.rank) : '') + '</div>' +
+    '<div class="note" style="margin:0">' + (s.m.applicant_id ? esc(s.m.kind === 'tabi2' ? tabi2Name(s.m) : s.m.name + 'さん') + '・' : '') + esc(s.p.result) + (s.p.rank ? '・区分 ' + esc(s.p.rank) : '') + '</div>' +
     (s.will.length ? '<div class="sec-h" style="margin:14px 0 4px"><h2 style="font-size:14px">反映される先</h2></div><ul class="will">' + s.will.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
     '<div class="result ' + s.w.cls + '">' + esc(s.w.text) + '</div></div>' +
     '<button class="go" type="button" id="repMore" style="margin-top:6px">ほかの面談を報告する</button>';
