@@ -696,6 +696,8 @@ const DEFS = { A: 'やりたい気持ちが強く、支払いもできる（分�
   C: '「いつかやりたい」という憧れの段階。支払いはできる', D: '支払いができない、または目的がはっきりしない（対象外）' };
 function rankOf(w, p) { if (!w || !p) return ''; if (p === '払えない' || w === 'なんとなく') return 'D'; return { '強い': 'A', 'あと一歩': 'B', 'いつか': 'C' }[w] || ''; }
 function instaKey(s) { let t = String(s || '').trim(); const m = t.match(/instagram\.com\/([^/?#\s]+)/i); if (m) t = m[1]; return t.replace(/^@/, '').replace(/\s+/g, '').toLowerCase(); }
+// インスタのユーザー名として読める値だけ（「不明」「なし」「-」などは無いもの＝報告でインスタ名を聞く・GB-20261221-0083）
+function okInsta(v) { return v && /^[a-z0-9._]{1,30}$/.test(instaKey(v)) ? v : ''; }
 
 // ---- 面談の操作（いまの面談スケジュールと同じ） ----
 const OPS = {
@@ -1342,7 +1344,7 @@ function card(r) {
   if (window.LG) h += LG.cardLink(r);   // LINE GO! が off のときは今までの「LINEトークを開く」（Sales GO!-007）
   else if (r.talk_url) h += '<div class="act"><a class="go second" style="display:block;text-align:center;text-decoration:none" href="' + esc(r.talk_url) + '" target="_blank" rel="noopener noreferrer">💬 LINEトークを開く（1対1）</a></div>';   // 2026-11-26 SHUHEY
   if (r.project === '旅キャリ') {
-    h += '<div class="note" style="margin:0 0 10px">' + (r.insta ? 'インスタ @' + esc(instaKey(r.insta)) + '・' : '') + 'アポ ' + esc(r.appointer || '不明') +
+    h += '<div class="note" style="margin:0 0 10px">' + (okInsta(r.insta) ? 'インスタ @' + esc(instaKey(r.insta)) + '・' : '') + 'アポ ' + esc(r.appointer || '不明') +
       (r.kind === 'tabi2' ? '<br>担当は二次面談を決めた報告の担当を出しています（報告が無いときは一次面談の担当）。' : '') + '</div>';
   }
   if (r.past === '1' || r.report === 'needed' || parse(r.start) <= nowD()) {
@@ -1805,7 +1807,7 @@ function formHtml() {
     '<div class="note" style="margin:0">' + tagOf(m) + ' ' + esc(m.stage) + (m.start ? '・' + esc(mdt(m.start)) : '') + '・担当 ' + esc(m.member || '未確認') + '</div></div>' +
     '<button class="linkbtn" type="button" id="repBack">選び直す</button></div></div>';
   if (!featOn(m.project)) h += '<div class="box y" style="margin-bottom:10px">' + (tabi ? '旅キャリの報告は、切り替え日までは、これまでの Google フォームで入力してください。この画面からはまだ送れません。' : '広告の報告は準備中です。この画面からはまだ送れません。') + '</div>';
-  if (tabi && !m.applicant_id || tabi && !m.insta) {
+  if (tabi && !m.applicant_id || tabi && !okInsta(m.insta)) {
     h += '<div class="q"><div class="qt">お客様のインスタのユーザー名<small>顧客リストの行を探すため</small></div><input type="text" data-f="insta" value="' + esc(f.insta || '') + '" placeholder="例：tabi_hanako（URLでも可）" autocomplete="off" autocapitalize="off" spellcheck="false"></div>';
   }
   // 結果
@@ -1889,7 +1891,7 @@ function checkReport() {
   if (tabi) {
     if (m.kind === 'tabi1' && s.stage !== '一次') e.push('一次面談の予約に、二次面談の結果は付けられません');
     if (m.kind === 'tabi2' && s.stage !== '二次') e.push('二次面談の予定に、一次面談の結果は付けられません');
-    if (!instaKey(m.insta || f.insta)) e.push('お客様のインスタのユーザー名を入れてください');
+    if (!okInsta(okInsta(m.insta) || f.insta)) e.push(String(f.insta || '').trim() ? 'インスタのユーザー名は英字・数字・「.」「_」で入れてください（URLでも可）' : 'お客様のインスタのユーザー名を入れてください');
     if (s.date) {
       const d = f.second_date && f.second_time ? parse(f.second_date + ' ' + f.second_time) : null;
       if (!d) e.push('二次面談の日付と開始時間を入れてください'); else if (d < new Date(now.getTime() - 300000)) e.push('二次面談の日時が過去になっています');
@@ -1924,7 +1926,7 @@ function payload() {
   if (String(f.next_action || '').trim()) p.next_action = String(f.next_action).trim();
   if (String(f.reflection || '').trim()) p.reflection = String(f.reflection).trim();
   if (String(f.material || '').trim()) p.material = String(f.material).trim();
-  if (tabi && (!m.insta || !m.applicant_id)) p.insta = instaKey(f.insta);
+  if (tabi && (!okInsta(m.insta) || !m.applicant_id)) p.insta = instaKey(f.insta);
   return p;
 }
 function confirmReport() {
@@ -2691,7 +2693,7 @@ function demoData() {
 function DEMO_CMT_ME() { return DEMO_ADMIN ? 'SHUHEY' : 'MIKA'; }   // 見本で「自分」として書く名前
 function demoWill(m, p) {
   const out = [], tabi = m.project === '旅キャリ', s = tabi ? TABI[p.result] : AD[p.result];
-  const insta = instaKey(m.insta || p.insta);
+  const insta = instaKey(okInsta(m.insta) || p.insta);
   if (tabi) {
     const f = Object.assign({}, s.sheet); if (s.date) f['二次面談日時'] = p.second_date.replace(/-/g, '/') + ' ' + p.second_time;
     out.push('共有顧客リスト：@' + insta + ' の行に ' + Object.entries(f).map(([k, v]) => '「' + k + '＝' + v + '」').join('・'));
