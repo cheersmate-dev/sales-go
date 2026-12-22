@@ -1359,7 +1359,9 @@ function card(r) {
     if (r.report === 'done' && reportOnce() && !isAdmin()) h += '<div class="note" style="margin:0 0 10px">この面談は報告済みです。出し直すときは、理由を添えて管理者に頼んでください。</div>';   // 報告は1回だけ（段3）
     else h += '<div class="act"><button class="go' + (laterFrom(r) ? ' second' : '') + '" type="button" data-go-report="' + esc(id) + '">' + (r.report === 'done' ? (reportOnce() ? '報告を出し直す（管理者・理由が要ります）' : '報告を直す') : 'この面談の報告をする') + '</button></div>';
   }
-  if (r.project === '旅キャリ' && r.kind === 'tabi2' && parse(r.manual_new_start || r.start) > nowD()) {   // 動画の日をあとから入れる・変える（GB-20261218-0077・Sales GO!-063）：一次面談の報告を先に出した方も、ここで入れられる
+  const byLater = r.kind === 'tabi2' && rowsAll().some(x => x.kind === 'tabi1' && x.report === 'done' && String(x.report_summary || '').indexOf(LATER) === 0 && okInsta(x.insta) && tabi2Name(x) === tabi2Name(r));
+  if (byLater && parse(r.manual_new_start || r.start) > nowD()) h += '<div class="box y" style="margin:0 0 10px">あとから日程が決まった方です。Zoom のご案内と動画の日の LINE は自動で届かないので、担当から送ってください。</div>';   // Sales GO!-067
+  else if (r.project === '旅キャリ' && r.kind === 'tabi2' && parse(r.manual_new_start || r.start) > nowD()) {   // 動画の日をあとから入れる・変える（GB-20261218-0077・Sales GO!-063）：一次面談の報告を先に出した方も、ここで入れられる
     h += '<div class="act"><h3>📺 動画の日（二次面談の前に動画6本）</h3>' +
       '<div class="note" style="margin:0 0 6px">一次面談の報告で入れていないとき・変えるときに。お客様と決めた、1本目が届く日時を入れてください（8:00〜21:59・二次面談の1日以上前がおすすめ）。</div>' +
       '<div class="row2"><input type="date" data-dt="sdd_' + esc(id) + '" value="' + esc(DT['sdd_' + id] || '') + '" aria-label="動画の日の日付"><input type="time" step="300" data-dt="sdt_' + esc(id) + '" value="' + esc(DT['sdt_' + id] || '') + '" aria-label="動画の日の時間"></div>' +
@@ -2725,7 +2727,7 @@ function demoWill(m, p) {
     out.push(p.result === 'リスケ' ? '面談スケジュール：' + mdt(p.next_date + ' ' + p.next_time) + ' に日程変更（リマインドを組み直します）' : '面談スケジュール：' + mdt(p.next_date + ' ' + p.next_time) + ' に2回目の商談を登録（お客様へは Zoom の案内だけ届きます）');
   }
   out.push('Notion セールス振り返り：この報告を1件（結果・区分・理由・次回アクション・振り返り）');
-  out.push(tabi ? 'Discord 営業振り返り：結果・区分・振り返りを共有' : 'Chatwork 広告マーケチーム：結果・区分・振り返りを共有（振り返りを書いたとき）');
+  if (p.result !== LATER) out.push(tabi ? 'Discord 営業振り返り：結果・区分・振り返りを共有' : 'Chatwork 広告マーケチーム：結果・区分・振り返りを共有（振り返りを書いたとき）');
   return out;
 }
 function demoApi(action, body) {
