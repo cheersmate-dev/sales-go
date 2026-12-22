@@ -675,6 +675,9 @@ let DEEP = (() => {
 })();
 
 // ---- 報告の項目（backend/report_model.py・lead_rank.py と同じ。変えるときは両方） ----
+// 「後日」の報告をした方にも Zoom の案内が自動で届き始める日時。Mac mini の sgo_config.json の tabi2_zoom.later_since が features で届く。無い間は「担当から送って」のまま（Sales GO!-067）
+const laterZoomFrom = () => String(((D && D.features) || {}).tabi2_later || '');
+const laterZoomOn = () => { const t = parse(laterZoomFrom()); return !!t && nowD() >= t; };
 const LATER = '二次：日程確定（後日）';   // 一次の報告のあとで二次面談の日が決まった知らせ（面談の報告ではないので区分・振り返りは聞かない・Sales GO!-067）
 const LATER_FROM = ['一次：実施・二次日程検討中', '一次：実施・二次面談なし'];
 const TABI = {
@@ -1360,7 +1363,7 @@ function card(r) {
     else h += '<div class="act"><button class="go' + (laterFrom(r) ? ' second' : '') + '" type="button" data-go-report="' + esc(id) + '">' + (r.report === 'done' ? (reportOnce() ? '報告を出し直す（管理者・理由が要ります）' : '報告を直す') : 'この面談の報告をする') + '</button></div>';
   }
   const byLater = r.kind === 'tabi2' && rowsAll().some(x => x.kind === 'tabi1' && x.report === 'done' && String(x.report_summary || '').indexOf(LATER) === 0 && okInsta(x.insta) && tabi2Name(x) === tabi2Name(r));
-  if (byLater && parse(r.manual_new_start || r.start) > nowD()) h += '<div class="box y" style="margin:0 0 10px">あとから日程が決まった方です。Zoom のご案内と動画の日の LINE は自動で届かないので、担当から送ってください。</div>';   // Sales GO!-067
+  if (byLater && parse(r.manual_new_start || r.start) > nowD()) h += '<div class="box y" style="margin:0 0 10px">あとから日程が決まった方です。' + (laterZoomOn() ? mdt(laterZoomFrom()) + ' よりあとに報告した方には、Zoom のご案内が自動で届きます。それより前に報告した方は、最初の Zoom のご案内だけ担当から送ってください（前日と直前のリマインドは自動です）。動画の日の LINE は担当から送ってください。' : 'Zoom のご案内と動画の日の LINE は自動で届かないので、担当から送ってください。') + '</div>';   // Sales GO!-067
   else if (r.project === '旅キャリ' && r.kind === 'tabi2' && parse(r.manual_new_start || r.start) > nowD()) {   // 動画の日をあとから入れる・変える（GB-20261218-0077・Sales GO!-063）：一次面談の報告を先に出した方も、ここで入れられる
     h += '<div class="act"><h3>📺 動画の日（二次面談の前に動画6本）</h3>' +
       '<div class="note" style="margin:0 0 6px">一次面談の報告で入れていないとき・変えるときに。お客様と決めた、1本目が届く日時を入れてください（8:00〜21:59・二次面談の1日以上前がおすすめ）。</div>' +
@@ -1837,7 +1840,7 @@ function formHtml() {
       (D.members || []).map(x => '<option' + ((f.second_member || m.member) === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>' +
       '<div id="gapNote">' + gapHtml() + '</div>' +
       '<div class="note" style="margin:0">送ると、二次面談のカレンダーに90分の予定を入れ、担当をゲストに招待します。</div>' +
-      (s.later ? '<div class="box y" style="margin:8px 0 0">お客様への Zoom のご案内と動画の日の LINE は、この報告からは自動で届きません。担当から送ってください。</div>' : '') + '</div>';
+      (s.later ? '<div class="box y" style="margin:8px 0 0">' + (laterZoomOn() ? 'お客様への Zoom のご案内は、旅キャリLINEから自動で届きます（夜9時〜朝8時は、朝になってから）。面談まで30分を切っているときは届きません。届いたかは、LINE のトークで見てください。動画の日の LINE は、担当から送ってください。' : 'お客様への Zoom のご案内と動画の日の LINE は、この報告からは自動で届きません。担当から送ってください。') + '</div>' : '') + '</div>';
   }
   if (f.result === LATER_FROM[0]) h += '<div class="note" style="margin:0 0 10px">日程が決まったら、報告タブの「二次面談の日程が決まったら」か面談のカードから、日時と担当だけ入れてください。</div>';
   // 旅キャリ：二次面談の前に動画6本を送る「動画の日」（任意・お客様とその場で決める・Sales GO!-057）
