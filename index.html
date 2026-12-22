@@ -675,10 +675,14 @@ let DEEP = (() => {
 })();
 
 // ---- 報告の項目（backend/report_model.py・lead_rank.py と同じ。変えるときは両方） ----
+const LATER = '二次：日程確定（後日）';   // 一次の報告のあとで二次面談の日が決まった知らせ（面談の報告ではないので区分・振り返りは聞かない・Sales GO!-067）
+const LATER_FROM = ['一次：実施・二次日程検討中', '一次：実施・二次面談なし'];
 const TABI = {
   '一次：実施・二次面談決定': { stage: '一次', att: true, sheet: { '一次面談実施': '実施◯', '二次面談希望': '二次希望◯' }, date: true, title: '二次面談決定', sales: true },
+  '一次：実施・二次日程検討中': { stage: '一次', att: true, sheet: { '一次面談実施': '実施◯', '二次面談希望': '' }, title: '一次面談 実施（二次面談 日程検討中）', sales: true },
   '一次：実施・二次面談なし': { stage: '一次', att: true, sheet: { '一次面談実施': '実施◯', '二次面談希望': '×' }, title: '一次面談 実施（二次面談なし）' },
   '一次：不参加': { stage: '一次', att: false, sheet: { '一次面談実施': '×' }, title: '一次面談 不参加' },
+  [LATER]: { stage: '一次', att: false, sheet: { '二次面談希望': '二次希望◯' }, date: true, title: '二次面談 日程確定', sales: true, later: true },
   '二次：実施・成約': { stage: '二次', att: true, sheet: { '二次面談実施': '実施◯' }, title: '二次面談 実施', sales: true, out: '成約' },
   '二次：実施・検討中': { stage: '二次', att: true, sheet: { '二次面談実施': '実施◯' }, title: '二次面談 実施', sales: true, out: '検討中', reason: true },
   '二次：実施・未成約': { stage: '二次', att: true, sheet: { '二次面談実施': '実施◯' }, title: '二次面談 実施', sales: true, out: '未成約', reason: true },
@@ -1351,10 +1355,13 @@ function card(r) {
       (r.kind === 'tabi2' ? '<br>担当は二次面談を決めた報告の担当を出しています（報告が無いときは一次面談の担当）。' : '') + '</div>';
   }
   if (r.past === '1' || r.report === 'needed' || parse(r.start) <= nowD()) {
+    if (laterFrom(r)) h += '<div class="act"><button class="go" type="button" data-go-later="' + esc(id) + '">二次面談の日程が決まった</button></div>';   // Sales GO!-067
     if (r.report === 'done' && reportOnce() && !isAdmin()) h += '<div class="note" style="margin:0 0 10px">この面談は報告済みです。出し直すときは、理由を添えて管理者に頼んでください。</div>';   // 報告は1回だけ（段3）
-    else h += '<div class="act"><button class="go" type="button" data-go-report="' + esc(id) + '">' + (r.report === 'done' ? (reportOnce() ? '報告を出し直す（管理者・理由が要ります）' : '報告を直す') : 'この面談の報告をする') + '</button></div>';
+    else h += '<div class="act"><button class="go' + (laterFrom(r) ? ' second' : '') + '" type="button" data-go-report="' + esc(id) + '">' + (r.report === 'done' ? (reportOnce() ? '報告を出し直す（管理者・理由が要ります）' : '報告を直す') : 'この面談の報告をする') + '</button></div>';
   }
-  if (r.project === '旅キャリ' && r.kind === 'tabi2' && parse(r.manual_new_start || r.start) > nowD()) {   // 動画の日をあとから入れる・変える（GB-20261218-0077・Sales GO!-063）：一次面談の報告を先に出した方も、ここで入れられる
+  const byLater = r.kind === 'tabi2' && rowsAll().some(x => x.kind === 'tabi1' && x.report === 'done' && String(x.report_summary || '').indexOf(LATER) === 0 && okInsta(x.insta) && tabi2Name(x) === tabi2Name(r));
+  if (byLater && parse(r.manual_new_start || r.start) > nowD()) h += '<div class="box y" style="margin:0 0 10px">あとから日程が決まった方です。Zoom のご案内と動画の日の LINE は自動で届かないので、担当から送ってください。</div>';   // Sales GO!-067
+  else if (r.project === '旅キャリ' && r.kind === 'tabi2' && parse(r.manual_new_start || r.start) > nowD()) {   // 動画の日をあとから入れる・変える（GB-20261218-0077・Sales GO!-063）：一次面談の報告を先に出した方も、ここで入れられる
     h += '<div class="act"><h3>📺 動画の日（二次面談の前に動画6本）</h3>' +
       '<div class="note" style="margin:0 0 6px">一次面談の報告で入れていないとき・変えるときに。お客様と決めた、1本目が届く日時を入れてください（8:00〜21:59・二次面談の1日以上前がおすすめ）。</div>' +
       '<div class="row2"><input type="date" data-dt="sdd_' + esc(id) + '" value="' + esc(DT['sdd_' + id] || '') + '" aria-label="動画の日の日付"><input type="time" step="300" data-dt="sdt_' + esc(id) + '" value="' + esc(DT['sdt_' + id] || '') + '" aria-label="動画の日の時間"></div>' +
@@ -1720,16 +1727,18 @@ function openExt() {
 
 // ---- 報告 ----
 function featOn(project) { const f = (D && D.features) || {}; return project === '旅キャリ' ? f.report_tabi === 'on' : f.report_ad === 'on'; }
-function startReport(id) {
+// 一次を「二次日程検討中」「二次面談なし」で報告した方：日程が決まったら、担当本人があとから入れられる（Sales GO!-067）
+function laterFrom(r) { return r && r.project === '旅キャリ' && r.kind === 'tabi1' && r.report === 'done' ? LATER_FROM.find(k => String(r.report_summary || '').indexOf(k) === 0) || '' : ''; }
+function startReport(id, later) {
   const m = id === '__new__' ? { applicant_id: '', project: '旅キャリ', kind: '', name: '', insta: '', member: String((D.user || {}).member || ''), stage: '旅キャリ（一覧にない面談）', start: '' } : meetingById(id);
   if (!m) return;
-  let f = {};
-  if (!DEMO && m.applicant_id) { try { f = JSON.parse(ls.get('draft_' + m.applicant_id, '{}')) || {}; } catch (e) { f = {}; } }
+  let f = later ? { result: LATER } : {};
+  if (!DEMO && !later && m.applicant_id) { try { f = JSON.parse(ls.get('draft_' + m.applicant_id, '{}')) || {}; } catch (e) { f = {}; } }
   if (!f.second_member) f.second_member = m.member || '';
-  REP = { aid: id, m, f, errs: [], redo: !!(m.report === 'done' && reportOnce()) }; REP_SENT = null;   // redo＝管理者の出し直し（理由が要る）
+  REP = { aid: id, m, f, errs: [], later: !!later, redo: !later && !!(m.report === 'done' && reportOnce()) }; REP_SENT = null;   // redo＝管理者の出し直し（理由が要る）
   showTab('report');
 }
-function saveDraft() { if (!DEMO && REP && REP.m.applicant_id) ls.set('draft_' + REP.m.applicant_id, JSON.stringify(REP.f)); }
+function saveDraft() { if (!DEMO && REP && !REP.later && REP.m.applicant_id) ls.set('draft_' + REP.m.applicant_id, JSON.stringify(REP.f)); }
 function spec() { if (!REP) return null; return REP.m.project === '旅キャリ' ? TABI[REP.f.result] : AD[REP.f.result]; }
 function opt(k, v, label, small, on) { return '<button type="button" class="opt" data-k="' + k + '" data-v="' + esc(v) + '" aria-pressed="' + !!on + '">' + esc(label || v) + (small ? '<small>' + esc(small) + '</small>' : '') + '</button>'; }
 
@@ -1790,19 +1799,22 @@ function chooserHtml() {
   let h = '<div class="sec-h" style="margin-top:4px"><h2>どの面談の報告ですか</h2></div>';
   if (need.length) h += need.map(r => pickRow(r, true)).join('');
   if (started.length) h += '<div class="day-h">始まった面談</div>' + started.map(r => pickRow(r)).join('');
+  const wait = done.filter(r => laterFrom(r) === LATER_FROM[0]), none = done.filter(r => laterFrom(r) === LATER_FROM[1]);
   if (!need.length && !started.length) h += '<div class="empty">報告がまだの面談はありません。<br>面談が終わると、ここに出ます。</div>';
+  if (wait.length) h += '<div class="day-h">二次面談の日程が決まったら</div>' + wait.map(r => pickRow(r, false, true)).join('');
+  if (none.length) h += '<details class="more"><summary>「二次面談なし」のあとで日程が決まった方 ' + none.length + '件</summary>' + none.map(r => pickRow(r, false, true)).join('') + '</details>';
   h += '<button class="go second" type="button" data-go-report="__new__" style="margin-top:12px">一覧にない旅キャリの面談を報告する</button>' +
-    '<div class="note">一覧に出ていない旅キャリの面談だけ。広告の面談が一覧にないときは、面談タブの「＋ UTAGEに無い予約を登録」から。</div>';
+    '<div class="note">一覧に出ていない旅キャリの面談だけ。14日より前の一次面談の方で二次面談の日程が決まったときも、ここから入れられます。広告の面談が一覧にないときは、面談タブの「＋ UTAGEに無い予約を登録」から。</div>';
   if (done.length) h += '<details class="more"><summary>報告済みの面談（直すとき） ' + done.length + '件</summary>' + done.map(r => pickRow(r)).join('') + '</details>';
   h += '<button class="go second" type="button" data-myrep style="margin-top:12px">📒 わたしの報告を見返す（90日・振り返りも全部）</button>';
   h += '<button class="go second" type="button" data-mats style="margin-top:8px">📚 みんなの「あったらいい資料」を見る</button>';
   h += '<div class="box info" style="margin-top:14px">報告は、会社の管理表（業務委託契約書の「甲所定の管理表」）として残ります。成約と金額は、契約書と入金で確定します。</div>';
   return h;
 }
-function pickRow(r, need) {
-  return '<button type="button" class="mc pick' + (need ? ' need' : '') + '" data-go-report="' + esc(r.applicant_id) + '"><span class="t"><small>' + esc(md(r.start)) + '</small>' + esc(hm(r.start)) + '</span>' +
+function pickRow(r, need, later) {
+  return '<button type="button" class="mc pick' + (need ? ' need' : '') + '" data-go-' + (later ? 'later' : 'report') + '="' + esc(r.applicant_id) + '"><span class="t"><small>' + esc(md(r.start)) + '</small>' + esc(hm(r.start)) + '</span>' +
     '<span><span class="nm">' + custName(r) + '</span><span class="sb" style="display:block">' + tagOf(r) + ' ' + esc(r.stage) + (isAdmin() ? '・担当 ' + esc(r.member) : '') +
-    (r.report === 'done' && r.report_summary ? '・' + esc(r.report_summary) : '') + '</span></span><span class="go-r">' + (r.report === 'done' ? '直す' : '報告する') + '</span></button>';
+    (r.report === 'done' && r.report_summary ? '・' + esc(r.report_summary) : '') + '</span></span><span class="go-r">' + (later ? '日程を入れる' : r.report === 'done' ? '直す' : '報告する') + '</span></button>';
 }
 function formHtml() {
   const m = REP.m, f = REP.f, tabi = m.project === '旅キャリ', s = spec();
@@ -1814,7 +1826,8 @@ function formHtml() {
     h += '<div class="q"><div class="qt">お客様のインスタのユーザー名<small>顧客リストの行を探すため</small></div><input type="text" data-f="insta" value="' + esc(f.insta || '') + '" placeholder="例：tabi_hanako（URLでも可）" autocomplete="off" autocapitalize="off" spellcheck="false"></div>';
   }
   // 結果
-  const opts = tabi ? Object.keys(TABI).filter(k => !m.kind || (m.kind === 'tabi1' ? TABI[k].stage === '一次' : m.kind === 'tabi2' ? TABI[k].stage === '二次' : true)) : Object.keys(AD);
+  const opts = tabi ? Object.keys(TABI).filter(k => !m.kind || (m.kind === 'tabi1' ? TABI[k].stage === '一次' : m.kind === 'tabi2' ? TABI[k].stage === '二次' : true))
+    .filter(k => REP.later ? k === LATER : k !== LATER || !m.kind || (REP.redo && String(m.report_summary || '').indexOf(LATER) === 0)) : Object.keys(AD);   // 日程確定は、一次の報告が済んだ方だけに出す
   h += '<div class="q"><div class="qt">' + (tabi ? '面談の結果' : '商談の結果') + '</div><div class="opts' + (tabi ? '' : ' two') + '">' + opts.map(k => opt('result', k, k, '', f.result === k)).join('') + '</div></div>';
   if (!s) { h += '<div class="note" style="text-align:center">結果を選ぶと、続きの項目が出ます。</div>'; return h; }
   // 旅キャリ：二次面談の日時
@@ -1823,10 +1836,12 @@ function formHtml() {
       '<label class="l">二次面談の担当<small style="font-weight:500">（基本は一次面談と同じ）</small></label><select data-f="second_member">' +
       (D.members || []).map(x => '<option' + ((f.second_member || m.member) === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>' +
       '<div id="gapNote">' + gapHtml() + '</div>' +
-      '<div class="note" style="margin:0">送ると、二次面談のカレンダーに90分の予定を入れ、担当をゲストに招待します。</div></div>';
+      '<div class="note" style="margin:0">送ると、二次面談のカレンダーに90分の予定を入れ、担当をゲストに招待します。</div>' +
+      (s.later ? '<div class="box y" style="margin:8px 0 0">お客様への Zoom のご案内と動画の日の LINE は、この報告からは自動で届きません。担当から送ってください。</div>' : '') + '</div>';
   }
+  if (f.result === LATER_FROM[0]) h += '<div class="note" style="margin:0 0 10px">日程が決まったら、報告タブの「二次面談の日程が決まったら」か面談のカードから、日時と担当だけ入れてください。</div>';
   // 旅キャリ：二次面談の前に動画6本を送る「動画の日」（任意・お客様とその場で決める・Sales GO!-057）
-  if (tabi && s.date && m.kind !== 'tabi2') {
+  if (tabi && s.date && !s.later && m.kind !== 'tabi2') {
     h += '<div class="q"><div class="qt">📺 動画の日（1本目が届く日時）<small style="font-weight:500">（お客様と決める・決めていなければ空で）</small></div><div class="row2"><input type="date" data-f="seminar_date" value="' + esc(f.seminar_date || '') + '"><input type="time" step="300" data-f="seminar_time" value="' + esc(f.seminar_time || '') + '"></div>' +
       '<div class="note" style="margin:0">8:00〜21:59 で。6本が約1日かけて届くので、二次面談の1日以上前がおすすめ（近いと残りの動画は送りません）。' + (((D.features || {}).tabi_seminar === 'on') ? '決めると旅キャリLINEから、動画の日のご案内・前日20時・その日から短い動画6本（広告のLINE登録後24時間の動画・夜は朝に回す）とセミナーの映像ページ（公開3日）・返信がなければ感想のお願い が自動で届きます。返信が来たかは二次面談の行に出ます。' : 'いまはまだ自動では届きません（切り替えたらお知らせします）。日時は入れておくと、切り替えのあと自動の対象になります。') + 'あとで決まったときは、面談タブの二次面談の行からも入れられます。</div></div>';
   }
@@ -1860,10 +1875,12 @@ function formHtml() {
       (f.lost_reason === 'その他' ? '<input type="text" data-f="lost_reason_note" maxlength="200" value="' + esc(f.lost_reason_note || '') + '" placeholder="ひとこと（必須）" style="margin-top:8px">' + cntHtml('lost_reason_note', f.lost_reason_note) : '') +
       (f.lost_reason === '価格' ? '<div class="note">値引きや支払条件の個別の約束はせず、会社へ引き継いでください。</div>' : '') + '</div>';
   }
+  if (!s.later) {
   h += '<div class="q"><div class="qt">次回アクション' + (s.action ? '<small>検討中のときは必須</small>' : '<small>任意</small>') + '</div><input type="text" data-f="next_action" maxlength="300" value="' + esc(f.next_action || '') + '" placeholder="例：金曜に家族と話した結果を聞く">' + cntHtml('next_action', f.next_action) + '</div>';
   h += '<div class="q"><div class="qt">振り返り<small>任意・チームに共有されます</small></div><textarea data-f="reflection" maxlength="2000" placeholder="うまくいったこと・次に変えること">' + esc(f.reflection || '') + '</textarea>' + cntHtml('reflection', f.reflection) + '</div>';
   h += '<div class="q"><div class="qt">📚 あったらいい資料・素材<small>任意・集めてすぐ使える形にします</small></div><textarea data-f="material" maxlength="300" rows="2" placeholder="例：海外イベントに仲間と行った実例／Discordの自己紹介のやりとり／月々の支払い例のスライド">' + esc(f.material || '') + '</textarea>' + cntHtml('material', f.material) +
     '<div class="note" style="margin:4px 0 0">この面談で「これを見せられたら」と思った資料・素材を書いてください。お客様の名前は書かないでください。みんなの分は、報告タブのいちばん下「📚 みんなの『あったらいい資料』を見る」で見られます（お客様の名前は自動で伏せます）。</div></div>';
+  }
   h += '<div id="repErrs">' + errsHtml() + '</div>';
   h += '<button class="go" type="button" id="repNext"' + (featOn(m.project) ? '' : ' disabled') + '>確認へ進む</button>';
   return h;
@@ -1899,7 +1916,7 @@ function checkReport() {
       const d = f.second_date && f.second_time ? parse(f.second_date + ' ' + f.second_time) : null;
       if (!d) e.push('二次面談の日付と開始時間を入れてください'); else if (d < new Date(now.getTime() - 300000)) e.push('二次面談の日時が過去になっています');
       if (!(f.second_member || m.member)) e.push('二次面談の担当を選んでください');
-      if (m.kind !== 'tabi2' && (f.seminar_date || f.seminar_time)) {
+      if (!s.later && m.kind !== 'tabi2' && (f.seminar_date || f.seminar_time)) {
         const w = f.seminar_date && f.seminar_time ? parse(f.seminar_date + ' ' + f.seminar_time) : null;
         if (!w) e.push('動画の日の日付と時間を両方入れてください（決めていなければ両方空で）');
         else if (w.getHours() < 8 || w.getHours() >= 22) e.push('動画の日の時間は 8:00〜21:59 で入れてください（夜はLINEを送らないため）');
@@ -1922,13 +1939,13 @@ function checkReport() {
 function payload() {
   const m = REP.m, f = REP.f, s = spec(), tabi = m.project === '旅キャリ', p = { project: m.project, result: f.result };
   if (tabi && s.date) Object.assign(p, { second_date: f.second_date, second_time: f.second_time, second_member: f.second_member || m.member });
-  if (tabi && s.date && m.kind !== 'tabi2' && f.seminar_date && f.seminar_time) Object.assign(p, { seminar_date: f.seminar_date, seminar_time: f.seminar_time });
+  if (tabi && s.date && !s.later && m.kind !== 'tabi2' && f.seminar_date && f.seminar_time) Object.assign(p, { seminar_date: f.seminar_date, seminar_time: f.seminar_time });
   if (s.att) { const auto = rankOf(f.want, f.pay); Object.assign(p, { want: f.want, pay: f.pay, rank: f.rank || auto, rank_auto: auto }); }
   if (s.reason) { p.lost_reason = f.lost_reason; if (f.lost_reason === 'その他') p.lost_reason_note = String(f.lost_reason_note || '').trim(); }
   if (!tabi) { const nx = f.next || (s.next ? 'あり' : 'なし'); p.next = nx; if (nx === 'あり') Object.assign(p, { next_date: f.next_date, next_time: f.next_time }); }
-  if (String(f.next_action || '').trim()) p.next_action = String(f.next_action).trim();
-  if (String(f.reflection || '').trim()) p.reflection = String(f.reflection).trim();
-  if (String(f.material || '').trim()) p.material = String(f.material).trim();
+  if (!s.later && String(f.next_action || '').trim()) p.next_action = String(f.next_action).trim();
+  if (!s.later && String(f.reflection || '').trim()) p.reflection = String(f.reflection).trim();
+  if (!s.later && String(f.material || '').trim()) p.material = String(f.material).trim();
   if (tabi && (!okInsta(m.insta) || !m.applicant_id)) p.insta = instaKey(f.insta);
   return p;
 }
@@ -1940,7 +1957,7 @@ function confirmReport() {
     '<div class="conf">' + line('面談', (m.applicant_id ? (m.kind === 'tabi2' ? tabi2Name(m) : m.name + 'さん') + '・' + mdt(m.start) : '一覧にない旅キャリの面談')) +
     line('案件', m.project) + line('インスタ', p.insta ? '@' + p.insta : '') + line('結果', p.result) +
     line('二次面談', p.second_date ? mdt(p.second_date + ' ' + p.second_time) + '〜・担当 ' + p.second_member : '') +
-    line('動画の日', p.second_date ? (p.seminar_date ? mdt(p.seminar_date + ' ' + p.seminar_time) + (((parse(p.second_date + ' ' + (p.second_time || '00:00')) || 0) - (parse(p.seminar_date + ' ' + p.seminar_time) || 0) < 24 * 3600000) ? '（⚠ 二次面談まで1日ないので、6本全部は届きません）' : '') : 'まだ決めていない（前に入れた日があればそのまま）') : '') +
+    line('動画の日', p.second_date && p.result !== LATER ? (p.seminar_date ? mdt(p.seminar_date + ' ' + p.seminar_time) + (((parse(p.second_date + ' ' + (p.second_time || '00:00')) || 0) - (parse(p.seminar_date + ' ' + p.seminar_time) || 0) < 24 * 3600000) ? '（⚠ 二次面談まで1日ないので、6本全部は届きません）' : '') : 'まだ決めていない（前に入れた日があればそのまま）') : '') +
     line('次回の商談', p.next === 'あり' ? mdt(p.next_date + ' ' + p.next_time) + '〜' : (p.next === 'なし' ? 'なし' : '')) +
     line('リード区分', p.rank ? p.rank + (p.rank !== p.rank_auto ? '（手で直した・自動は ' + p.rank_auto + '）' : '') + '：' + DEFS[p.rank] : '') +
     line('気持ち・決済', p.want ? p.want + '・' + p.pay : '') + line('理由', p.lost_reason ? p.lost_reason + (p.lost_reason_note ? '：' + p.lost_reason_note : '') : '') +
@@ -2514,6 +2531,7 @@ document.addEventListener('click', e => {
   if (t.closest('[data-rules]')) { goRules(); return; }
   if (t.closest('[data-myrep]')) { openMyReports(); return; }
   if (t.closest('[data-mats]')) { openMaterials(); return; }
+  const gl = t.closest('[data-go-later]'); if (gl) { startReport(gl.dataset.goLater, true); return; }   // 二次面談の日程が決まった（Sales GO!-067）
   const gr = t.closest('[data-go-report]'); if (gr) { startReport(gr.dataset.goReport); return; }
   const gm = t.closest('[data-go-meet]'); if (gm) {
     goMeet(gm.dataset.goMeet, gm.dataset.from); cmtOpened(gm.dataset.goMeet);   // 一覧で探さず、その人のカードだけを開く（Sales GO!-012）
@@ -2628,6 +2646,8 @@ function demoData() {
     row({ applicant_id: 'demo12', name: '石井 ななみ', start: at(0, 9), manual_new_start: at(0, 11, 30), past: '1', report: 'needed', reminder: 'off', reminder_text: '止めている', hold_text: '手動で日程変更（UTAGEの予約は ' + mdt(at(0, 9)) + ' のまま）', stage: '面談時刻を過ぎた（参加状況は未記録）' }),
     // 6時間を過ぎて控え（sgo_past）から出る行は can_operate が空（受け口と同じ）
     row({ applicant_id: 'demo08', name: '小林 さやか', start: at(-2, 19), past: '1', report: 'done', report_summary: '検討中・区分B', can_operate: '', reminder: '', reminder_text: '' }),
+    row(Object.assign({ applicant_id: 'tabi1demo67', name: '見本 はるか', start: at(-1, 20), insta: 'mihon_haruka', appointer: '見本アポ りな', past: '1', report: 'done', report_summary: '一次：実施・二次日程検討中・区分B' }, tabi1)),   // 日程が決まったら入れる見本（Sales GO!-067）
+    row(Object.assign({ applicant_id: 'tabi1demo68', name: '見本 そら', start: at(-4, 20), insta: 'mihon_sora', appointer: '見本アポ りな', past: '1', report: 'done', report_summary: '一次：実施・二次面談なし・区分C' }, tabi1)),
     row(Object.assign({ applicant_id: 'tabi2demo09', name: 'mihon_nana_cafe', start: at(-3, 21), insta: 'mihon_nana_cafe', appointer: '見本アポ りな', past: '1', report: 'done', report_summary: '成約・区分A' }, tabi2))
   ];
   meetings.forEach(r => { if (r.past === '1' || r.project !== '旅キャリ') delete r.tabi_ops; });   // 受け口と同じ：終わった面談には出さない
@@ -2699,7 +2719,7 @@ function demoWill(m, p) {
   const insta = instaKey(okInsta(m.insta) || p.insta);
   if (tabi) {
     const f = Object.assign({}, s.sheet); if (s.date) f['二次面談日時'] = p.second_date.replace(/-/g, '/') + ' ' + p.second_time;
-    out.push('共有顧客リスト：@' + insta + ' の行に ' + Object.entries(f).map(([k, v]) => '「' + k + '＝' + v + '」').join('・'));
+    out.push('共有顧客リスト：@' + insta + ' の行に ' + Object.entries(f).map(([k, v]) => '「' + k + '＝' + (v || '空のまま') + '」').join('・'));
     out.push('Discord 旅キャリDM #アポ獲得速報：' + s.title + ' のカード（アポインターにお知らせ。金額・プランは載せません）');
     if (s.sales) out.push('Discord セールスチーム #登録速報：' + s.title + ' のカード（担当にお知らせ）');
     if (s.date) out.push('Googleカレンダー「旅キャリ 二次面談」：' + mdt(p.second_date + ' ' + p.second_time) + '〜 の90分の予定（' + p.second_member + ' をゲストに招待）');
@@ -2707,7 +2727,7 @@ function demoWill(m, p) {
     out.push(p.result === 'リスケ' ? '面談スケジュール：' + mdt(p.next_date + ' ' + p.next_time) + ' に日程変更（リマインドを組み直します）' : '面談スケジュール：' + mdt(p.next_date + ' ' + p.next_time) + ' に2回目の商談を登録（お客様へは Zoom の案内だけ届きます）');
   }
   out.push('Notion セールス振り返り：この報告を1件（結果・区分・理由・次回アクション・振り返り）');
-  out.push(tabi ? 'Discord 営業振り返り：結果・区分・振り返りを共有' : 'Chatwork 広告マーケチーム：結果・区分・振り返りを共有（振り返りを書いたとき）');
+  if (p.result !== LATER) out.push(tabi ? 'Discord 営業振り返り：結果・区分・振り返りを共有' : 'Chatwork 広告マーケチーム：結果・区分・振り返りを共有（振り返りを書いたとき）');
   return out;
 }
 function demoApi(action, body) {
