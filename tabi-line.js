@@ -42,6 +42,18 @@
     if (TAB !== 'line') showTab('line'); else if (window.LG) LG.view();   // 戻るは画面の「一覧」で（旅キャリのトークは履歴を積まない作りのまま）
     window.scrollTo(0, 0); return true;
   }
+  // 面談カードの「トークを開く」（Sales GO!-069）。旅キャリの LINE が見られない人には UTAGE のトークだけ
+  function cardLink(r, fid) {
+    const u = ' href="' + esc(r.talk_url) + '" target="_blank" rel="noopener noreferrer">';
+    if (!on()) return '<div class="act"><a class="go second" style="display:block;text-align:center;text-decoration:none"' + u + '💬 LINEトークを開く（1対1）</a></div>';
+    return '<div class="act"><button type="button" class="go second" data-tl-card="' + esc(fid) + '">💬 旅キャリの LINE でこの方のトークを開く</button><div class="note"><a' + u + 'UTAGE（旅キャリ側）のトークで全文を見る</a></div></div>';
+  }
+  // トークのリンク → LINE の表示名（送る前に届く先を確かめる）。一覧にいなければ ''
+  function nameOf(url) { const t = th(String(url || '').split('#')[1] || ''); return (t && t.line_name) || ''; }
+  // この友だちの面談（面談カードのトークのリンクで結ぶ）。いくつかあれば新しいほう
+  function meetOf(fid) {
+    return ((D && D.meetings) || []).filter(m => m.project === '旅キャリ' && String(m.talk_url || '').endsWith('#' + fid)).sort((a, b) => String(a.start) < String(b.start) ? 1 : -1)[0] || null;
+  }
   // 広告の方のトークを開くときは、切り替えを「広告」に戻す（LINE GO! の openFid から）
   function toAd() { TL.src = 'ad'; try { sessionStorage.setItem(KEY, TL.src); } catch (x) {} }
 
@@ -91,7 +103,10 @@
   }
 
   function conv(t) {
-    let h = '<div class="lg-conv-h"><div class="r1"><button type="button" class="lg-back" data-tl-back="1" aria-label="一覧にもどる"><span aria-hidden="true">‹</span> 一覧</button><h2>' + esc(nm(t)) + '</h2></div>' +
+    const mt = meetOf(t.fid);
+    let h = '<div class="lg-conv-h"><div class="r1"><button type="button" class="lg-back" data-tl-back="1" aria-label="一覧にもどる"><span aria-hidden="true">‹</span> 一覧</button><h2>' + esc(nm(t)) + '</h2>' +
+      (mt ? '<button type="button" class="lg-card-go" data-go-meet="' + esc(mt.applicant_id) + '" data-from="line">面談カード <span aria-hidden="true">›</span></button>' : '') + '</div>' +
+      (window.CaseAsk && D.features.tabi_case === 'on' ? CaseAsk.btn({ aid: mt ? mt.applicant_id : '', fid: t.fid, title: t.line_name || '' }, 'sm') : '') +
       '<div class="lg-stage-row">' + (t.booked ? '' : '<span class="lg-chip nobook">予約なし</span>') + '<span class="lg-chip ' + stCls(t.stage) + '">' + esc(t.stage || '友だち') + '</span></div>' + steps(t) + '</div>';
     const ms = SGTalk.list((TL.D.talks || {})[t.fid]).concat(TL.sent[t.fid] || []);
     if (ms.length) {
@@ -218,6 +233,8 @@
     const t = e.target;
     const sw = t.closest('[data-tl-sw]');
     if (sw) { TL.src = sw.dataset.tlSw === 'tabi' ? 'tabi' : 'ad'; try { sessionStorage.setItem(KEY, TL.src); } catch (x) {} if (TL.src === 'tabi' && !TL.D) load(); if (window.LG) LG.view(); return true; }
+    const cd = t.closest('[data-tl-card]');
+    if (cd) { (async () => { if (!TL.D) await load(); if (!openFid(cd.dataset.tlCard)) toast('旅キャリの一覧（最近30日に動いた方）にいません。下の「UTAGE（旅キャリ側）のトーク」から開いてください', 'warn', 6000); })(); return true; }
     const op = t.closest('[data-tl-open]');
     if (op) { if (!TL.showing) TL.listY = window.scrollY; TL.sel = op.dataset.tlOpen; TL.showing = true; TL.jst = null; if (window.LG) LG.view(); window.scrollTo(0, 0); return true; }
     const fl = t.closest('[data-tl-fil]'); if (fl) { TL.fil = fl.dataset.tlFil === 'wait' ? 'wait' : 'all'; LG.view(); return true; }
@@ -273,5 +290,5 @@
     return { ok: true, request: { id, status: 'done', result_title: '（見本）送りました', result_lines: '見本なので、どこにも送っていません\nこの方のトークを既読にしました' } };
   }
 
-  window.TL = { ready, openFid, toAd, on, active, canSend, needsJst, load, switcher, view, click, demoApi, demoRequest, state: TL };
+  window.TL = { ready, openFid, cardLink, nameOf, toAd, on, active, canSend, needsJst, load, switcher, view, click, demoApi, demoRequest, state: TL };
 })();

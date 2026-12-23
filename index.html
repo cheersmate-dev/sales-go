@@ -1333,6 +1333,18 @@ function askCmtDel(cmId) {
   };
 }
 function tabiLocked(r) { return r.project === '旅キャリ' && !(D.features && D.features.op_tabi && r.can_operate === '1'); }
+function contractBlock() {
+  return '<div class="act"><a class="go" style="display:block;text-align:center;text-decoration:none" href="https://app.hellosign.com/account/logIn" target="_blank" rel="noopener noreferrer">契約書を送る（Dropbox Sign を開く）</a><div class="note">ログイン情報は Discord の「契約書送付のDropboxサイン」にあります。件名は「【氏名 様】◯◯プラン契約書（NNN万円）」、CC は info@cheersmate11.com。</div></div>';
+}
+function tplBlock(tpls, dis, from) {   // LINEで送る（UTAGE のテンプレート）
+  if (!(tpls || []).length) return '';
+  return '<div class="act"><h3>LINEで送る</h3><div class="paygrid">' + tpls.map(t => '<button type="button" class="paybtn" data-tpl="' + esc(t.title) + '"' + dis + '>' + esc(t.title) + '</button>').join('') + '</div><div class="note">' + (from || '') + '押すと、送る中身を確かめる画面が出ます。</div></div>';
+}
+// 旅キャリの「LINEで送る」に出すテンプレート（受付役の tabi_tpl が決めて届く・Sales GO!-069）。試験中は管理者にだけ出す
+function tabiTpls() {
+  const f = D.features || {};
+  return Array.isArray(f.tabi_tpls) && (f.tabi_tpl === 'on' || (f.tabi_tpl === 'test' && isAdmin())) ? f.tabi_tpls : [];
+}
 function card(r) {
   const id = r.applicant_id, w = WATCH[id], busy = !!r.busy || (w && w.cls === 'wait');
   let b = tagOf(r).replace('class="tag', 'class="badge tag');
@@ -1372,6 +1384,7 @@ function card(r) {
       '<div class="note">' + (((D.features || {}).tabi_seminar === 'on') ? 'お客様へは、旅キャリLINEから動画の日のご案内・前日20時・その日から動画6本が自動で届きます（前に入れた日と違えば、変更のご案内）。' : 'いまはまだ自動では届きません。入れておくと、切り替えのあと自動の対象になります。') + '</div></div>';
   }
   if (window.RecFb) h += RecFb.cardBtn(r);   // 🎬 録画を出す（Sales GO!-046・2026-12-09）
+  if (r.project === '旅キャリ' && tabiTpls().length && (isAdmin() || String(r.member || '').toUpperCase() === String((D.user || {}).member || '').toUpperCase())) h += contractBlock() + tplBlock(tabiTpls(), dis, '旅キャリの公式LINEから送ります。');   // 広告と同じ「契約書を送る」「LINEで送る」（Sales GO!-069）
   if (r.project === '旅キャリ' && r.tabi_ops) {   // 旅キャリのキャンセル・日程変更（受け口が me の tabi_ops で許したときだけ・2026-11-27 Sales GO!-004）
     const t2w = !!(D.features && (D.features.op_tabi2_write === true || D.features.op_tabi2_write === 'on'));   // 二次面談の書き込み（段3・Mac mini の second_write と合わせて入れる）
     const two = r.kind === 'tabi2', rebook = !two && String(r.tabi_ops).split(',').indexOf('rebook') >= 0;   // 一次の取り直し（段3・SGO_FEATURES の tabi_rebook のときだけ）
@@ -1416,8 +1429,8 @@ function card(r) {
       if (r.reminder !== 'on') h += '<div class="act"><button class="go second" type="button" data-op="resume"' + dis + '>リマインドを再開する</button></div>';
       if (r.manual_new_start) h += '<div class="act"><button class="go undo" type="button" data-op="revert"' + dis + '>手動の日程変更を取り消す</button></div>';
     }
-    h += '<div class="act"><a class="go" style="display:block;text-align:center;text-decoration:none" href="https://app.hellosign.com/account/logIn" target="_blank" rel="noopener noreferrer">契約書を送る（Dropbox Sign を開く）</a><div class="note">ログイン情報は Discord の「契約書送付のDropboxサイン」にあります。件名は「【氏名 様】◯◯プラン契約書（NNN万円）」、CC は info@cheersmate11.com。</div></div>';
-    if ((D.features || {}).line === 'on' && (D.tpls || []).length) h += '<div class="act"><h3>LINEで送る</h3><div class="paygrid">' + (D.tpls).map(t => '<button type="button" class="paybtn" data-tpl="' + esc(t.title) + '"' + dis + '>' + esc(t.title) + '</button>').join('') + '</div><div class="note">押すと、送る中身を確かめる画面が出ます。</div></div>';
+    if (r.project !== '旅キャリ') h += contractBlock();
+    if (r.project !== '旅キャリ' && (D.features || {}).line === 'on') h += tplBlock(D.tpls, dis);
     if (r.project !== '旅キャリ' && r.reminder !== 'external') h += '<div class="act"><button class="go undo" type="button" data-cancel="1"' + dis + '>この面談をキャンセルにする</button><div class="note">お客様からキャンセルの連絡があったときに。UTAGEの予約をキャンセルにして、カレンダーと顧客マスターも直します。お客様には何も送りません。</div></div>';   // 2026-11-26 SHUHEY
     h += muteBlock(r, dis);
     const ms = isAdmin() ? (D.members || []) : (D.members || []);
@@ -1621,9 +1634,10 @@ async function sendContract(id, d) {
 }
 function askLine(id, title) {
   const r = meetingById(id); if (!r) return;
-  const t = (D.tpls || []).find(x => x.title === title) || { title, preview: title === '担当者のLINE' ? 'あなた（' + (r.member || '') + '）のLINEの友だち追加の案内' : '' };
+  const tabi = r.project === '旅キャリ', trial = tabi && (D.features || {}).tabi_tpl === 'test', lnm = tabi && !trial && window.TL ? TL.nameOf(r.talk_url) : '';
+  const t = (tabi ? tabiTpls() : D.tpls || []).find(x => x.title === title) || { title, preview: title === '担当者のLINE' ? 'あなた（' + (r.member || '') + '）のLINEの友だち追加の案内' : '' };
   openSheet('<div class="sh-top"><h3>LINEで送る</h3><button class="x" type="button" data-close>閉じる</button></div>' +
-    '<div class="note" style="margin:0 0 6px">' + esc(r.name) + 'さんのLINEへ、UTAGEのテンプレート「' + esc(t.title) + '」を送ります。</div>' +
+    '<div class="note" style="margin:0 0 6px">' + (trial ? '試験中です。お客様ではなく試験用のLINEへ' : (tabi ? custName(r) + 'へ、旅キャリの公式LINEから' : esc(r.name) + 'さんのLINEへ')) + (lnm ? '（届く先のLINEの名前：<b>' + esc(lnm) + '</b>）' : '') + '、UTAGEのテンプレート「' + esc(t.title) + '」を送ります。</div>' +
     '<div class="box info" style="white-space:pre-wrap;font-size:13px">' + esc(t.preview || '（中身はUTAGEのテンプレートのとおりです）') + '</div>' +
     '<div class="row2"><button class="go second" type="button" data-close>やめる</button><button class="go" type="button" id="lineYes">送る</button></div>');
   $('#lineYes').onclick = () => { closeSheet(); sendLine(id, title); };
@@ -2614,8 +2628,8 @@ function demoData() {
   const mine = DEMO_ADMIN ? 'MIKA' : 'MIKA';
   const base = { name: '', start: '', start_text: '', member: mine, stage: 'ロードマップ面談', reminder: 'on', reminder_text: '配信中', hold_text: '', warn: '', manual_new_start: '', past: '', can_operate: '1', checked_at: '', project: '広告', kind: 'utage', insta: '', appointer: '', report: '', report_summary: '', busy: '' };
   const row = o => { const r = Object.assign({}, base, o); r.start_text = md(r.start) + hm(r.start); if (parse(r.start) < now) r.past = r.past || (parse(r.start) < new Date(now.getTime() - 3600000) ? '1' : ''); return r; };
-  const tabi1 = { project: '旅キャリ', kind: 'tabi1', stage: '旅キャリ・一次面談', reminder: 'tabicari', reminder_text: 'UTAGE（旅キャリ側）が自動で送信', can_operate: '' };
-  const tabi2 = { project: '旅キャリ', kind: 'tabi2', stage: '旅キャリ・二次面談', reminder: 'tabicari', reminder_text: '自動の案内なし', can_operate: '' };
+  const tabi1 = { project: '旅キャリ', kind: 'tabi1', stage: '旅キャリ・一次面談', reminder: 'tabicari', reminder_text: 'UTAGE（旅キャリ側）が自動で送信', can_operate: '', talk_url: 'https://example.com/line/talk#Tfdemo1' };
+  const tabi2 = { project: '旅キャリ', kind: 'tabi2', stage: '旅キャリ・二次面談', reminder: 'tabicari', reminder_text: '自動の案内なし', can_operate: '', talk_url: 'https://example.com/line/talk#Tfdemo3' };
   // 面談の準備の見本（架空の人・架空の答え。2026-11-26）
   const QS = [['現在の働き方', '現在の働き方（雇用形態）'], ['年齢', '年齢'], ['性別', '性別'], ['家族構成', '家族構成'], ['仕事の業界・業務内容', '仕事の業界や業務内容'],
     ['現在の英語力', '現在の英語力（※TOEICスコアは目安）'], ['理想のグローバルライフ', '【理想】1年後、あなたの理想の働き方やライフスタイルを教えて下さい。'],
@@ -2687,6 +2701,7 @@ function demoData() {
     user: { name: me, role: DEMO_ADMIN ? 'admin' : 'member', member: mine },
     members: DEMO_ADMIN ? ['MIKA', 'RYO', 'NAO', 'KEN'] : ['MIKA', 'RYO', 'NAO', 'KEN'],
     features: { report_ad: 'on', report_tabi: 'on', hearing: 'on', hearing_text: 'A', op_tabi: DEMO_TABI, op_tabi2: DEMO_TABI, bot: 'on', report_once: params.get('once') === '1', op_tabi2_write: params.get('t2w') === '1', tabi_remind: params.get('rr') === '1' ? 'on' : '', tabi_rebook_send: params.get('rs') === '1' ? 'on' : '',   // ?rs=1 取り直しの予約URLを自動で送る（Sales GO!-045）   // ?rr=1 旅キャリの日程変更用リマインド（2026-12-07）   // 見本：?once=1 報告は1回だけ／?t2w=1 二次面談の書き込み（段3）
+      line: 'on', tabi_case: 'on', ...(DEMO_TABI ? { tabi_tpl: params.get('tt') === 'test' ? 'test' : 'on', tabi_tpls: ['概要書面の送付はこちら', 'SAKIのLINE', 'HIROEのLINE', 'YURIEのLINE', 'チアーズメイト銀行口座情報', '滋賀銀行の教育ローン'].map(x => ({ title: x, preview: '（見本）' + x + ' の文がここに出ます' })) } : {}),   // 旅キャリの「LINEで送る」（?tabi=1・?tt=test で試験中の見え方）
       line_go: 'send', case_ask: 'on', ...(params.get('tl') === '1' ? { tabi_line: 'read' } : params.get('tl') === '2' ? { tabi_line: 'send' } : {}) },   // 旅キャリの LINE（Sales GO!-026）は ?tl=1（見るだけ）／?tl=2（返信ボタン）のときだけ
     meta: { list_updated_at: at(0, now.getHours(), Math.floor(now.getMinutes() / 10) * 10), tabi_updated_at: '', stale: '' },
     meetings, team_comments: team, busy: { KAZUKI: [at(1, 12, 0)], YUSUKE: [], HIROE: [at(1, 13, 0)], SAKI: [], YURIE: [at(1, 12, 0)], SHUHEY: [] }, priority: [['KAZUKI', 'YUSUKE', 'HIROE'], ['SAKI', 'YURIE'], ['SHUHEY']],
@@ -2774,6 +2789,7 @@ function demoApi(action, body) {
     return Promise.resolve({ ok: true, comments: JSON.parse(JSON.stringify(r.comments || [])), unread: 0 });
   }
   if (action === 'op') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'op', op: body.rebook ? (body.send === 'auto' ? 'rebook_auto' : 'rebook') : body.op, aid: body.applicant_id, arg: body.arg }; return Promise.resolve({ ok: true, id }); }
+  if (action === 'line') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'line', tpl: body.tpl }; return Promise.resolve({ ok: true, id }); }   // Sales GO!-069
   if (action === 'hearing') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'hearing' }; return Promise.resolve({ ok: true, id }); }   // Sales GO!-038
   if (action === 'ask') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'ask', q: body.q }; return Promise.resolve({ ok: true, id }); }
   if (action === 'status' || action === 'cancel') { const id = reqId(); DEMO_REQ[id] = { t: Date.now(), kind: 'status' }; return Promise.resolve({ ok: true, id }); }
@@ -2782,6 +2798,7 @@ function demoApi(action, body) {
     if (Date.now() - q.t < 2200) return Promise.resolve({ ok: true, request: { id: body.id, status: 'running' } });
     if (q.kind === 'lg' && window.LG) return Promise.resolve(LG.demoRequest(q, body.id));
     if (q.kind === 'tl' && window.TL) return Promise.resolve(TL.demoRequest(q, body.id));
+    if (q.kind === 'line') return Promise.resolve({ ok: true, request: { id: body.id, status: 'done', result_title: '（見本）「' + q.tpl + '」を送りました', result_lines: '見本なので、実際にはだれにも送っていません。' } });
     if (q.kind === 'hearing') return Promise.resolve({ ok: true, request: { id: body.id, status: 'done', result_title: '（見本）ヒアリングのリマインドを送りました', result_lines: '見本なので、実際にはだれにも送っていません。' } });
     if (q.kind === 'report') {
       const r = DEMO_D.meetings.find(x => x.applicant_id === q.aid);
