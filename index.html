@@ -1539,7 +1539,7 @@ function askOp(op, id) {
   }
   if (op === 'reschedule' && r.kind === 'tabi1' && r.muted === '1' && tabiRemindOn()) items = r.manual_new_start   // 自動の連絡を止めている方（Sales GO!-071）
     ? items.map((s, i) => i === 1 ? '自動の連絡は止めたままです。新しい日時の案内を届けるには、あとで「リマインドを再開する」を押してください' : s)
-    : ['止めていたリマインドを、新しい日時で動かします（「リマインドを再開する」は押さなくて大丈夫です）'].concat(items.slice(1));
+    : ['いまは自動の連絡を止めている方です。実行すると、新しい日時でリマインド（日時と Zoom 入り）が動き始めます。先に再開を押す必要はありません', '組み直せなかったときは、結果の画面でお知らせします。そのときは担当から LINE で伝えてください'].concat(items.slice(2));
   if (op === 'seminar_day') {   // 動画の日（Sales GO!-063）：日付と時間の両方・8〜22時・これから・二次面談の3時間以上前（中継でも同じに確かめる）
     const dv = DT['sdd_' + id] || '', tv = DT['sdt_' + id] || '', w = parse(dv + ' ' + tv), sec = parse(r.manual_new_start || r.start);
     const box = $('input[data-dt="' + CSS.escape('sdd_' + id) + '"]');
@@ -1577,6 +1577,7 @@ async function sendOp(op, id, arg, extra) {
   poll(j.id, q => {
     if (q.status === 'timeout') WATCH[id] = { cls: 'ng', text: TIMEOUT_TEXT };
     else WATCH[id] = { cls: q.status === 'done' ? 'ok' : 'ng', text: (q.result_title ? q.result_title + '\n' : '') + (q.result_lines || '') };
+    if (op === 'reschedule' && r0.kind === 'tabi1' && r0.muted === '1' && !r0.manual_new_start && q.status === 'done' && String(q.result_lines || '').indexOf('📨') >= 0) MUTE_HOLD[id] = { v: '0', until: Date.now() + 120000 };   // 止めていた方のリマインドが動き始めた：読み直しが古くても「再開する」を残さない（Sales GO!-071）
     if (extra && extra.rebook && q.status === 'done' && String(q.result_lines || '').indexOf(REBOOK_SENT_MARK) < 0) rebookKeep(id, r0, q);   // 自動で送れたときは出さない（送れなかったら出す）   // 予約URLは1時間とっておく（GB-20261208-0011）
     load(true);
   });
