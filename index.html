@@ -1384,7 +1384,7 @@ function card(r) {
       '<div class="note">' + (((D.features || {}).tabi_seminar === 'on') ? 'お客様へは、旅キャリLINEから動画の日のご案内・前日20時・その日から動画6本が自動で届きます（前に入れた日と違えば、変更のご案内）。' : 'いまはまだ自動では届きません。入れておくと、切り替えのあと自動の対象になります。') + '</div></div>';
   }
   if (window.RecFb) h += RecFb.cardBtn(r);   // 🎬 録画を出す（Sales GO!-046・2026-12-09）
-  if (r.project === '旅キャリ' && tabiTpls().length) h += contractBlock() + tplBlock(tabiTpls(), dis, '旅キャリの公式LINEから送ります。');   // 広告と同じ「契約書を送る」「LINEで送る」（Sales GO!-069）
+  if (r.project === '旅キャリ' && tabiTpls().length && (isAdmin() || String(r.member || '').toUpperCase() === String((D.user || {}).member || '').toUpperCase())) h += contractBlock() + tplBlock(tabiTpls(), dis, '旅キャリの公式LINEから送ります。');   // 広告と同じ「契約書を送る」「LINEで送る」（Sales GO!-069）
   if (r.project === '旅キャリ' && r.tabi_ops) {   // 旅キャリのキャンセル・日程変更（受け口が me の tabi_ops で許したときだけ・2026-11-27 Sales GO!-004）
     const t2w = !!(D.features && (D.features.op_tabi2_write === true || D.features.op_tabi2_write === 'on'));   // 二次面談の書き込み（段3・Mac mini の second_write と合わせて入れる）
     const two = r.kind === 'tabi2', rebook = !two && String(r.tabi_ops).split(',').indexOf('rebook') >= 0;   // 一次の取り直し（段3・SGO_FEATURES の tabi_rebook のときだけ）
@@ -1429,8 +1429,8 @@ function card(r) {
       if (r.reminder !== 'on') h += '<div class="act"><button class="go second" type="button" data-op="resume"' + dis + '>リマインドを再開する</button></div>';
       if (r.manual_new_start) h += '<div class="act"><button class="go undo" type="button" data-op="revert"' + dis + '>手動の日程変更を取り消す</button></div>';
     }
-    h += contractBlock();
-    if ((D.features || {}).line === 'on') h += tplBlock(D.tpls, dis);
+    if (r.project !== '旅キャリ') h += contractBlock();
+    if (r.project !== '旅キャリ' && (D.features || {}).line === 'on') h += tplBlock(D.tpls, dis);
     if (r.project !== '旅キャリ' && r.reminder !== 'external') h += '<div class="act"><button class="go undo" type="button" data-cancel="1"' + dis + '>この面談をキャンセルにする</button><div class="note">お客様からキャンセルの連絡があったときに。UTAGEの予約をキャンセルにして、カレンダーと顧客マスターも直します。お客様には何も送りません。</div></div>';   // 2026-11-26 SHUHEY
     h += muteBlock(r, dis);
     const ms = isAdmin() ? (D.members || []) : (D.members || []);
@@ -1634,10 +1634,10 @@ async function sendContract(id, d) {
 }
 function askLine(id, title) {
   const r = meetingById(id); if (!r) return;
-  const tabi = r.project === '旅キャリ', trial = tabi && D.features.tabi_tpl === 'test';
+  const tabi = r.project === '旅キャリ', trial = tabi && (D.features || {}).tabi_tpl === 'test', lnm = tabi && !trial && window.TL ? TL.nameOf(r.talk_url) : '';
   const t = (tabi ? tabiTpls() : D.tpls || []).find(x => x.title === title) || { title, preview: title === '担当者のLINE' ? 'あなた（' + (r.member || '') + '）のLINEの友だち追加の案内' : '' };
   openSheet('<div class="sh-top"><h3>LINEで送る</h3><button class="x" type="button" data-close>閉じる</button></div>' +
-    '<div class="note" style="margin:0 0 6px">' + (trial ? '試験中です。お客様ではなく試験用のLINEへ' : (tabi ? custName(r) + 'へ、旅キャリの公式LINEから' : esc(r.name) + 'さんのLINEへ')) + '、UTAGEのテンプレート「' + esc(t.title) + '」を送ります。</div>' +
+    '<div class="note" style="margin:0 0 6px">' + (trial ? '試験中です。お客様ではなく試験用のLINEへ' : (tabi ? custName(r) + 'へ、旅キャリの公式LINEから' : esc(r.name) + 'さんのLINEへ')) + (lnm ? '（届く先のLINEの名前：<b>' + esc(lnm) + '</b>）' : '') + '、UTAGEのテンプレート「' + esc(t.title) + '」を送ります。</div>' +
     '<div class="box info" style="white-space:pre-wrap;font-size:13px">' + esc(t.preview || '（中身はUTAGEのテンプレートのとおりです）') + '</div>' +
     '<div class="row2"><button class="go second" type="button" data-close>やめる</button><button class="go" type="button" id="lineYes">送る</button></div>');
   $('#lineYes').onclick = () => { closeSheet(); sendLine(id, title); };

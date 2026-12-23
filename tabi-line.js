@@ -48,6 +48,8 @@
     if (!on()) return '<div class="act"><a class="go second" style="display:block;text-align:center;text-decoration:none"' + u + '💬 LINEトークを開く（1対1）</a></div>';
     return '<div class="act"><button type="button" class="go second" data-tl-card="' + esc(fid) + '">💬 旅キャリの LINE でこの方のトークを開く</button><div class="note"><a' + u + 'UTAGE（旅キャリ側）のトークで全文を見る</a></div></div>';
   }
+  // トークのリンク → LINE の表示名（送る前に届く先を確かめる）。一覧にいなければ ''
+  function nameOf(url) { const t = th(String(url || '').split('#')[1] || ''); return (t && t.line_name) || ''; }
   // この友だちの面談（面談カードのトークのリンクで結ぶ）。いくつかあれば新しいほう
   function meetOf(fid) {
     return ((D && D.meetings) || []).filter(m => m.project === '旅キャリ' && String(m.talk_url || '').endsWith('#' + fid)).sort((a, b) => String(a.start) < String(b.start) ? 1 : -1)[0] || null;
@@ -288,5 +290,5 @@
     return { ok: true, request: { id, status: 'done', result_title: '（見本）送りました', result_lines: '見本なので、どこにも送っていません\nこの方のトークを既読にしました' } };
   }
 
-  window.TL = { ready, openFid, cardLink, toAd, on, active, canSend, needsJst, load, switcher, view, click, demoApi, demoRequest, state: TL };
+  window.TL = { ready, openFid, cardLink, nameOf, toAd, on, active, canSend, needsJst, load, switcher, view, click, demoApi, demoRequest, state: TL };
 })();
