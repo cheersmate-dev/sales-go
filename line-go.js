@@ -159,6 +159,7 @@ window.SGTalk = (function () {
     if (!on()) return r.talk_url ? '<div class="act"><a class="go second" style="display:block;text-align:center;text-decoration:none" href="' + esc(r.talk_url) + '" target="_blank" rel="noopener noreferrer">💬 LINEトークを開く（1対1）</a></div>' : '';
     const fid = fidOf(r);
     if (!fid) return '';
+    if (r.project === '旅キャリ') return window.TL ? TL.cardLink(r, fid) : '';   // 旅キャリの方のトークは旅キャリの一覧にある（Sales GO!-069）
     return '<div class="act"><button type="button" class="go second" data-lg-open="' + esc(fid) + '">💬 LINE GO! でこの方のトークを開く</button>' +
       '<div class="note"><a href="' + esc(r.talk_url) + '" target="_blank" rel="noopener noreferrer">UTAGE のトークで全文を見る</a></div></div>';
   }
