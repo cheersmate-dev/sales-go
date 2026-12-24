@@ -1156,7 +1156,7 @@ function hearingPane(r) {
   }
   let h = '<div class="glance">' + (x.glance || []).map(g => '<div><small>' + esc(g.k) + '</small><b>' + esc(g.v || '未回答') + '</b></div>').join('') + '</div>';
   h += '<div class="worry"><small>一番の悩み</small><p>' + esc(x.worry || '未回答') + '</p></div>';
-  if (window.PM && PM.like) h += '<button class="go second pm-likebtn" type="button" data-pm-like="' + esc(r.applicant_id) + '" data-nm="' + esc(r.name || '') + '">🎬 似ている成約の方の動画を見る</button>';   // 要望 GB-20261224-0089（past-meetings.js の like）
+  if (window.PM && PM.like && PM.tagged()) h += '<button class="go second pm-likebtn" type="button" data-pm-like="' + esc(r.applicant_id) + '" data-nm="' + esc(r.name || '') + '">🎬 似ている成約の方の動画を見る</button>';   // 要望 GB-20261224-0089（past-meetings.js の like）
   h += '<dl class="qa">' + (x.items || []).map(q => '<dt title="' + esc(q.full || q.q) + '">' + esc(q.q) + '</dt><dd' + (q.a ? '' : ' class="none"') + '>' + esc(q.a || '未回答') + '</dd>').join('') + '</dl>';
   return h + '<div class="note">提出 ' + esc(x.at || '—') + '</div>';
 }

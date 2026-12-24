@@ -135,7 +135,7 @@
     else if (S.view === 'won') h += drawWon(all);
     else if (S.view === 'who') h += drawWho(all);
     else { const rows = all.filter(m => pass(m)); h += '<div class="pm-count">' + rows.length + '件' + (rows.length !== all.length ? '（全' + all.length + '件）' : '') + '</div>' + (rows.length ? '<div class="pm-two">' + rows.slice(0, S.show).map(m => card(m)).join('') + '</div>' + more(rows.length) : empty(all.length)); }
-    h += '<div class="note">録画のある面談がすべて出ます（旅キャリは一次・二次のどこまで進んだか、記録がまだの面談は「未確定」・毎晩更新' + (S.updated ? '・' + esc(S.updated) : '') + '）。お客様の顔と声が映る大切な記録です。社外の人に見せたり、画面を撮って送ったりしないでください。</div>';
+    h += '<div class="note">' + (tagged ? '属性・悩みは、ヒアリングの言葉から自動で付けた目安です。' : '') + '録画のある面談がすべて出ます（旅キャリは一次・二次のどこまで進んだか、記録がまだの面談は「未確定」・毎晩更新' + (S.updated ? '・' + esc(S.updated) : '') + '）。お客様の顔と声が映る大切な記録です。社外の人に見せたり、画面を撮って送ったりしないでください。</div>';
     el.innerHTML = h;
   }
 
@@ -472,5 +472,5 @@
     return Promise.resolve({ ok: true, updated: '2026-12-07 03:30', meetings: DEMO_LIST });
   }
 
-  window.PM = { entry, open, render, detail, like };
+  window.PM = { entry, open, render, detail, like, tagged: () => !S.list || S.list.some(m => m.tags) };   // tagged＝札が届いていないと分かったら、面談の準備のボタンも出さない
 })();
