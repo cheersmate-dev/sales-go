@@ -31,7 +31,7 @@
       (SR ? '<button type="button" class="ca-mic' + (window.SGVoice && SGVoice.isOn('caQ') ? ' on' : '') + '" data-ca-mic="1" data-voice="caQ" aria-label="声で聞く（もう一度押すまで聞きます）">🎤</button>' : '') +
       '<button class="go" type="button" data-ca-send="1">聞く</button></div></div>', 'case');
     draw();
-    if (!msgs.length) { const t = $('#caQ'); if (t && window.innerWidth >= 1000) t.focus(); }
+    if (!msgs.length) { const t = $('#caQ'); if (t && SG_WIDE()) t.focus(); }
   }
 
   function draw() {

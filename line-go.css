@@ -148,8 +148,9 @@
 .lg-rules { display: grid; gap: 6px; }
 .lg-rules > div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; font-size: 13.5px; }
 
-/* ---- PC：1000px 以上で3列 ---- */
-@media (min-width: 1000px) {
+/* ---- PC・iPad 横：1000px 以上で3列／iPad 縦（744〜999px）は「一覧＋トーク」の2列（2026-12-24）。
+   幅の線は index.html の SG_WIDE とそろえる。高さ700px未満（横にしたスマホ）はスマホの形のまま ---- */
+@media (min-width: 1000px), (min-width: 744px) and (min-height: 700px) {
   body.lg-wide main { max-width: 1180px; }
   body.lg-wide .top-in, body.lg-wide .tabbar-in { max-width: 1180px; }
   .lg-talk, .lg-talk.showing { display: grid; grid-template-columns: 320px minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
@@ -164,8 +165,15 @@
   .lg-skills { grid-template-columns: repeat(2, 1fr); }
   .lg-br-wrap, .lg-rules { grid-template-columns: 1fr 1fr; }
 }
+@media (min-width: 744px) and (max-width: 999px) and (min-height: 700px) {
+  .lg-talk, .lg-talk.showing { grid-template-columns: clamp(248px, 34vw, 320px) minmax(0, 1fr); grid-template-areas: "list conv" "list side"; grid-template-rows: auto 1fr; }
+  .lg-talk .lg-list { grid-area: list; } .lg-talk .lg-conv { grid-area: conv; min-width: 0; } .lg-talk .lg-side { grid-area: side; position: static; }
+  .lg-msg { margin-right: 24px; }
+  .lg-draft { margin-left: 24px; }
+  .lg-btns { grid-template-columns: repeat(2, 1fr); }
+}
 .lg-band-h > span { white-space: nowrap; }
-@media (min-width: 1000px) { .lg-draft.guard .lg-btns { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1000px), (min-width: 744px) and (min-height: 700px) { .lg-draft.guard .lg-btns { grid-template-columns: 1fr 1fr; } }
 body.lg-wide .lg-draft textarea{min-height:160px}
 /* 一覧にもどる（2026-11-28 SHUHEY：小さくて分かりにくい → 大きく・いつも見える所に） */
 .lg-back { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 6px 16px 6px 10px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 14px; font-weight: 900; }
@@ -174,7 +182,7 @@ body.lg-wide .lg-draft textarea{min-height:160px}
   min-height: 48px; padding: 8px 18px 8px 12px; border: 2px solid var(--lg-green); border-radius: 999px; background: var(--card); color: var(--ink); font-size: 15px; font-weight: 900; box-shadow: 0 6px 18px rgba(3,17,71,.25); }
 .lg-backfab small { font-size: 12px; font-weight: 700; color: #fff; background: var(--lg-green); border-radius: 999px; padding: 1px 8px; margin-left: 2px; }
 .lg-talk.showing ~ .lg-upd { margin-bottom: 64px; }
-@media (min-width: 1000px) { .lg-backfab, .lg-back { display: none; } }
+@media (min-width: 1000px), (min-width: 744px) and (min-height: 700px) { .lg-backfab, .lg-back { display: none; } }
 /* トークの中身（2026-11-28 SHUHEY「LINEの詳細までみれるように」） */
 .lg-chat { margin: 12px 0 10px; background: #8cabd9; border-radius: 16px; overflow: hidden; }
 :root[data-theme="dark"] .lg-chat { background: #1d2c4a; }
@@ -195,9 +203,9 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .lg-b.k p { background: rgba(255,255,255,.55); color: #3b4767; font-size: 13px; }
 .lg-chat .lg-utage { display: block; text-align: center; padding: 8px; margin: 0; color: #fff; font-weight: 700; background: rgba(3,17,71,.25); text-decoration: none; }
 .lg-chat .note { padding: 0 12px; color: #fff; }
-@media (min-width: 1000px) { .lg-chat-b { max-height: 52vh; } }
+@media (min-width: 1000px), (min-width: 744px) and (min-height: 700px) { .lg-chat-b { max-height: 52vh; } }
 /* 右へスワイプで一覧にもどる（2026-11-28 SHUHEY） */
-@media (max-width: 999px) { .lg-talk.showing .lg-conv { touch-action: pan-y; will-change: transform; } }
+@media (max-width: 743px), (max-width: 999px) and (max-height: 699px) { .lg-talk.showing .lg-conv { touch-action: pan-y; will-change: transform; } }
 
 /* ダークモード・ライトとも字を読めるように（2026-11-28 GO!シリーズ全体-004）
    ライトのトークの地（水色）では白い時刻とリンクが沈むので、時刻は濃い紺・リンクの帯は濃くする。ダークは今のまま */
@@ -253,7 +261,7 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .lg-sw input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
 .lg-prev small { font-size: 12px; color: var(--sub); font-weight: 700; }
 .lg-sit.edit .lg-btns { grid-template-columns: 2fr 1fr; }
-@media (min-width: 1000px) {
+@media (min-width: 1000px), (min-width: 744px) and (min-height: 700px) {
   .lg-stall-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .lg-sit.edit { grid-column: 1 / -1; }
 }
@@ -296,7 +304,7 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .lg-draft .lg-hole { color: var(--ink); font-weight: 700; }
 
 /* Sales GO!-018 スマホのトーク：中のスクロールをやめて、画面ぜんたいの1本に（2026-12-02 SHUHEY「スクロールがしづらい」） */
-@media (max-width: 999px) {
+@media (max-width: 743px), (max-width: 999px) and (max-height: 699px) {
   .lg-chat-b { max-height: none; overflow: visible; overscroll-behavior: auto; }
   .lg-draft textarea { min-height: 0; overflow: hidden; resize: none; }
 }
@@ -329,7 +337,7 @@ body.lg-wide .lg-draft textarea{min-height:160px}
 .tl-steps { grid-template-columns: repeat(5, 1fr); }
 .tl-steps li { font-size: 11.5px; }
 .tl-facts .lg-fact span { display: block; }
-@media (min-width: 1000px) { .tl-sw { max-width: 360px; } }
+@media (min-width: 1000px), (min-width: 744px) and (min-height: 700px) { .tl-sw { max-width: 360px; } }
 
 /* 旅キャリの LINE 段2（Sales GO!-026）：返事まちのしぼりこみ・返信ボタン・自動の案内の注意・日本時間の確認 */
 .tl-fil { display: flex; gap: 6px; margin: 0 0 10px; }

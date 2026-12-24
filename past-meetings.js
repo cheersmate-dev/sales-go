@@ -110,7 +110,7 @@
     if (S.view === 'cal') h += drawCal(all);
     else if (S.view === 'won') h += drawWon(all);
     else if (S.view === 'who') h += drawWho(all);
-    else { const rows = all.filter(m => pass(m)); h += '<div class="pm-count">' + rows.length + '件' + (rows.length !== all.length ? '（全' + all.length + '件）' : '') + '</div>' + (rows.length ? rows.slice(0, S.show).map(card).join('') + more(rows.length) : empty(all.length)); }
+    else { const rows = all.filter(m => pass(m)); h += '<div class="pm-count">' + rows.length + '件' + (rows.length !== all.length ? '（全' + all.length + '件）' : '') + '</div>' + (rows.length ? '<div class="pm-two">' + rows.slice(0, S.show).map(card).join('') + '</div>' + more(rows.length) : empty(all.length)); }
     h += '<div class="note">録画のある面談がすべて出ます（旅キャリは一次・二次のどこまで進んだか、記録がまだの面談は「未確定」・毎晩更新' + (S.updated ? '・' + esc(S.updated) : '') + '）。お客様の顔と声が映る大切な記録です。社外の人に見せたり、画面を撮って送ったりしないでください。</div>';
     el.innerHTML = h;
   }

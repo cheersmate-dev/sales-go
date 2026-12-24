@@ -70,7 +70,7 @@
     const every = TL.D.threads || [];
     if (!canSend()) TL.fil = 'all';
     const all = TL.fil === 'wait' ? every.filter(x => x.flag === 'wait' || TL.sending[x.fid] || x.fid === TL.sel) : every;
-    if (!TL.sel && all[0] && window.innerWidth >= 1000) TL.sel = all[0].fid;
+    if (!TL.sel && all[0] && SG_WIDE()) TL.sel = all[0].fid;
     const t = th(TL.sel);
     const items = all.length ? all.map(x => '<div class="lg-thw"><button type="button" class="lg-th' + (x.fid === TL.sel ? ' sel' : '') + '" data-tl-open="' + esc(x.fid) + '">' +
       '<span class="r1"><span class="nm">' + esc(nm(x)) + '</span><span class="tm">' + esc(when(x.last_at)) + '</span></span>' +

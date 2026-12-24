@@ -84,6 +84,21 @@ header.top { position: sticky; top: 0; z-index: 20; background: linear-gradient(
 .demo-bar b { color: var(--yellow); }
 
 main { max-width: 720px; margin: 0 auto; padding: 14px 16px calc(150px + env(safe-area-inset-bottom)); }
+/* ---- iPad・PC（744px〜）：スマホを広げず、スマホの幅の列を2つ並べる（2026-12-24・GO!シリーズ全体-034）。入力の画面（報告など）は読みやすい720pxのまま ---- */
+@media (min-width: 744px) and (min-height: 500px) {
+  main:has(> :is(#v-today, #v-meet, #v-num, #v-video, #v-docs):not([hidden])), main:has(> #v-report:not([hidden]) > .pick) { max-width: 1080px; padding-inline: 20px; }
+  body:has(main > :is(#v-today, #v-meet, #v-num, #v-video, #v-docs):not([hidden])) .top-in, body:has(#v-report:not([hidden]) > .pick) .top-in { max-width: 1040px; }
+  .td2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "m a" "m b"; grid-template-rows: auto 1fr; gap: 0 16px; }
+  .td-m { grid-area: m; } .td-a { grid-area: a; } .td-b { grid-area: b; }
+  #v-meet:not([hidden]), #v-report:not([hidden]):has(> .pick), .pm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+  #v-meet > *, #v-report:has(> .pick) > * { grid-column: 1 / -1; min-width: 0; }
+  #v-meet > .card:not(.open), #v-report > .pick { grid-column: auto; }
+  #v-meet > .card:not(.open):not(.card + .card):not(:has(+ .card)) { grid-column: 1 / -1; }   /* その日が1件だけのときは横いっぱい */
+  .num2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; }
+  .num2 > div { min-width: 0; }
+  .sec-h h2 { flex: none; }
+  body .fab { right: max(20px, calc((100vw - 1080px) / 2 - 78px)); }
+}
 
 /* ---- 下のタブ ---- */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--card); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
@@ -208,7 +223,8 @@ label.check input { margin-top: 5px; width: 18px; height: 18px; flex: none; }
 .mc { display: grid; grid-template-columns: 58px 1fr auto; gap: 10px; align-items: center; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line);
   border-radius: 12px; padding: 11px 12px; margin-bottom: 8px; color: var(--ink); }
 .mc .t { font: 700 20px/1.1 var(--font-num); color: var(--head); }
-.mc .t small { display: block; font: 700 11px/1.4 var(--font-jp); color: var(--sub); }
+.mc .t { white-space: nowrap; }
+.mc .t small { white-space: normal; display: block; font: 700 11px/1.4 var(--font-jp); color: var(--sub); }
 .mc .nm { font-weight: 900; font-size: 15px; color: var(--head); }
 .mc .sb { font-size: 12.5px; color: var(--sub); margin-top: 1px; }
 .mc .go-r { font-size: 12.5px; font-weight: 700; color: var(--accent); white-space: nowrap; }
@@ -898,13 +914,13 @@ function renderToday() {
   let h = '<div class="hero"><h2>' + greet() + '、' + esc(name) + 'さん</h2><div class="d">' + esc(md(D.today)) + '</div>' +
     '<div class="nums"><div><small>今日の面談</small><b>' + tRows.filter(r => r.past !== '1').length + '</b><span>件</span></div><div><small>明日の面談</small><b>' + mRows.length + '</b><span>件</span></div>' +
     '<div><small>報告がまだ</small><b>' + need.length + '</b><span>件</span></div></div></div>';
-  h += rebookHtml();   // 日程の取り直しの予約URL（1時間・いちばん上に）
+  h += rebookHtml() + '<div class="td2"><div class="td-a">';   // 日程の取り直しの予約URL（1時間・いちばん上に）。td2：iPad・PC は左に面談、右に LINE と報告（スマホは今までの順）
   if (window.LG) h += LG.todayBand();   // LINEの返事まち・きょうの1件だけ・LINEからの依頼（Sales GO!-007）
   h += reassignHtml();   // 振り替えのお願い・判断待ち（2026-11-26）
-  h += '<div class="sec-h"><h2>今日の面談</h2><span class="hint">押すと面談の操作へ</span></div>' +
+  h += '</div><div class="td-m"><div class="sec-h"><h2>今日の面談</h2><span class="hint">押すと面談の操作へ</span></div>' +
     (tRows.length ? tRows.map(r => mini(r)).join('') : '<div class="empty">今日の面談はありません</div>');
   h += '<div class="sec-h"><h2>明日の面談</h2></div>' + (mRows.length ? mRows.map(r => mini(r)).join('') : '<div class="empty">明日の面談はありません</div>');
-  h += '<div class="sec-h"><h2>報告がまだの面談</h2><span class="hint">押すと報告へ</span></div>' +
+  h += '</div><div class="td-b"><div class="sec-h"><h2>報告がまだの面談</h2><span class="hint">押すと報告へ</span></div>' +
     (need.length ? need.map(r => mini(r, true)).join('') : '<div class="empty">報告はぜんぶ済んでいます</div>');
   if (todo.length) h += '<div class="sec-h"><h2>要対応</h2></div>' + todo.map(t =>
     '<button type="button" class="todo' + (t.level === 'warn' ? ' warn' : '') + '"' + (t.applicant_id ? ' data-go-meet="' + esc(t.applicant_id) + '"' : '') + '>' + esc(t.text) + '</button>').join('');
@@ -912,8 +928,10 @@ function renderToday() {
   if (mn) h += '<button type="button" class="band" data-tab="num"><span class="h"><span>' + esc(ymLabel(mn.ym)) + 'の自分の数字</span><span>くわしく見る</span></span>' +
     '<span class="g"><div>実施<b>' + mn.done + '<span>件</span></b></div><div>成約<b>' + mn.won + '<span>件</span></b></div><div>成約率<b>' + rate(mn) + '<span>%</span></b></div>' +
     '<div>' + esc(rw.label || '報酬') + '<b>' + yen(rw.total) + '<span>円</span></b></div></span></button>';
-  $('#v-today').innerHTML = h;
+  $('#v-today').innerHTML = h + '</div></div>';
 }
+// iPad の縦から「一覧＋中身」の広い形（line-go.css の幅の線と同じ）。横にしたスマホ（高さが低い）はスマホの形のまま
+function SG_WIDE() { return window.matchMedia('(min-width: 1000px), (min-width: 744px) and (min-height: 700px)').matches; }
 function rate(m) { return m && m.done ? (Math.round(m.won / m.done * 1000) / 10) : 0; }
 // ---- 振り替え：無職・パートの面談を SAKI・YURIE へ（2026-11-26 SHUHEY）。判定は Mac mini の受付役（早い者勝ち・押した順） ----
 function raWatch(id) { const w = WATCH['ra_' + id]; return w ? '<div class="result ' + w.cls + '">' + esc(w.text) + '</div>' : ''; }
@@ -2092,19 +2110,20 @@ function renderNum() {
   h += '<div class="tiles"><div class="tile"><small>実施</small><b>' + cur.done + '</b><span>件</span></div><div class="tile"><small>成約</small><b>' + cur.won + '</b><span>件</span></div>' +
     '<div class="tile"><small>成約率</small><b>' + rate(cur) + '</b><span>%</span></div></div>';
   const bp = cur.by_project || {};
+  h += '<div class="num2"><div>';   // iPad・PC は左右の2列（スマホは上から順のまま）
   h += '<div class="sec-h"><h2>案件ごと</h2></div><div class="tw"><table class="t"><tr><th>案件</th><th>実施</th><th>成約</th><th>成約率</th></tr>' +
     ['広告', '旅キャリ'].map(p => { const x = bp[p] || { done: 0, won: 0 }; return '<tr><td>' + (p === '旅キャリ' ? '旅キャリ<small>二次面談</small>' : p) + '</td><td class="num">' + x.done + '</td><td class="num">' + x.won + '</td><td class="num">' + rate(x) + '%</td></tr>'; }).join('') + '</table></div>';
   h += tabiFlowHtml(bp['旅キャリ']);
   h += tabiPendingHtml(st.history);
   h += simHtml(null);
   const rk = cur.ranks || {}, tot = ['A', 'B', 'C', 'D'].reduce((a, k) => a + (rk[k] || 0), 0);
-  h += '<div class="sec-h"><h2>リード区分の割合</h2><span class="hint">面談をした人のうち</span></div><div class="tw"><table class="t"><tr><th>区分</th><th class="l">中身</th><th>人数</th><th>割合</th></tr>' +
+  h += '</div><div><div class="sec-h"><h2>リード区分の割合</h2><span class="hint">面談をした人のうち</span></div><div class="tw"><table class="t"><tr><th>区分</th><th class="l">中身</th><th>人数</th><th>割合</th></tr>' +
     ['A', 'B', 'C', 'D'].map(k => '<tr><td class="num"><b>' + k + '</b></td><td class="l" style="white-space:normal;font-size:12.5px">' + esc(DEFS[k]) + '</td><td class="num">' + (rk[k] || 0) + '</td><td class="num">' + (tot ? Math.round((rk[k] || 0) / tot * 100) : 0) + '%</td></tr>').join('') +
     (rk.none ? '<tr><td colspan="2" class="l">区分なし（不参加など）</td><td class="num">' + rk.none + '</td><td></td></tr>' : '') + '</table></div>';
   h += '<div class="sec-h"><h2>月ごとの推移</h2></div><div class="tw"><table class="t"><tr><th>月</th><th>実施</th><th>成約</th><th>成約率</th><th>区分A</th></tr>' +
     months.map(x => '<tr><td>' + esc(ymLabel(x.ym)) + '</td><td class="num">' + x.done + '</td><td class="num">' + x.won + '</td><td class="num">' + rate(x) + '%</td><td class="num">' + ((x.ranks || {}).A || 0) + '</td></tr>').join('') + '</table></div>';
   if (st.gap && st.gap.length) h += '<div class="box y" style="margin-top:10px">報告と契約書・入金の記録で食い違いがあります<ul class="errs" style="margin:4px 0 0">' + st.gap.map(g => '<li>' + esc(g) + '</li>').join('') + '</ul></div>';
-  h += rewardHtml();
+  h += rewardHtml() + '</div></div>';
   const hist = st.history || [];
   h += '<div class="sec-h"><h2>これまでの面談</h2><span class="hint">新しい順・「更新」で今の状況を報告</span></div>' + (hist.length ? '<div class="tw"><table class="t"><tr><th>日付</th><th class="l">お客様</th><th class="l">結果</th><th></th></tr>' +
     hist.map((x, i) => '<tr><td class="num">' + esc(mdShort(x.date)) + '</td><td class="l">' + esc(x.name || '') + '<small>' + esc(x.project) + (x.stage ? '・' + esc(x.stage) : '') + '</small></td><td class="l">' + esc(x.result) +
@@ -2160,7 +2179,7 @@ function adminHtml() {
   const ms = [...new Set(tb.map(x => x.member))];
   const cell = (m, p) => { const x = tb.find(t => t.ym === ym && t.member === m && t.project === p) || { done: 0, won: 0 }; return x; };
   const dw = x => '<td class="num">' + x.done + '件<small>成約 ' + x.won + '件</small></td>';
-  h += '<div class="sec-h" style="margin-top:6px"><h2>案件別・担当者別（' + esc(ymLabel(ym)) + '）</h2><span class="hint">実施と成約</span></div><div class="tw"><table class="t"><tr><th>担当</th><th>広告</th><th>旅キャリ<small>二次</small></th><th>成約率</th></tr>' +
+  h += '<div class="num2"><div><div class="sec-h" style="margin-top:6px"><h2>案件別・担当者別（' + esc(ymLabel(ym)) + '）</h2><span class="hint">実施と成約</span></div><div class="tw"><table class="t"><tr><th>担当</th><th>広告</th><th>旅キャリ<small>二次</small></th><th>成約率</th></tr>' +
     ms.map(m => { const A = cell(m, '広告'), T = cell(m, '旅キャリ');
       return '<tr><td>' + esc(m) + '</td>' + dw(A) + dw(T) + '<td class="num">' + rate({ done: A.done + T.done, won: A.won + T.won }) + '%</td></tr>'; }).join('') + '</table></div>';
   if (SIM.m && !ms.includes(SIM.m)) SIM.m = '';
@@ -2168,6 +2187,7 @@ function adminHtml() {
   h += '<div class="sec-h"><h2>月ごと（全員）</h2><span class="hint">実施と成約</span></div><div class="tw"><table class="t"><tr><th>月</th><th>広告</th><th>旅キャリ</th><th>成約率</th></tr>' +
     yms.map(y => { const s = p => tb.filter(t => t.ym === y && t.project === p).reduce((acc, t) => ({ done: acc.done + t.done, won: acc.won + t.won }), { done: 0, won: 0 }); const A = s('広告'), T = s('旅キャリ');
       return '<tr><td>' + esc(ymLabel(y)) + '</td>' + dw(A) + dw(T) + '<td class="num">' + rate({ done: A.done + T.done, won: A.won + T.won }) + '%</td></tr>'; }).join('') + '</table></div>';
+  h += '</div><div>';
   const tf = ms.map(m => [m, cell(m, '旅キャリ')]).filter(([, x]) => x.first || x.to_second || x.done || x.won);
   if (tf.length) {
     const sum = k => tf.reduce((acc, [, x]) => acc + (x[k] || 0), 0);
@@ -2180,6 +2200,7 @@ function adminHtml() {
   const rr = a.rank_rates || [];
   if (rr.length) h += '<div class="sec-h"><h2>リード区分ごとの成約率</h2><span class="hint">担当者が付けた区分</span></div><div class="tw"><table class="t"><tr><th>区分</th><th>面談</th><th>成約</th><th>成約率</th></tr>' +
     rr.map(x => '<tr><td class="num"><b>' + esc(x.rank) + '</b></td><td class="num">' + x.done + '</td><td class="num">' + x.won + '</td><td class="num">' + rate(x) + '%</td></tr>').join('') + '</table></div>';
+  h += '</div></div>';
   const un = (a.unreported || []).slice().sort((x, y) => String(y.start).localeCompare(String(x.start)));
   h += '<div class="sec-h"><h2>報告がまだの面談</h2><span class="hint">' + un.length + '件</span></div>' + (un.length ? '<div class="tw"><table class="t"><tr><th class="l">面談</th><th class="l">お客様</th><th class="l">担当</th></tr>' +
     un.map(x => '<tr><td class="l num">' + esc(mdt(x.start)) + '</td><td class="l">' + esc(x.name) + '<small>' + esc(x.project) + '</small></td><td class="l">' + esc(x.member) + '</td></tr>').join('') + '</table></div>' : '<div class="empty">ありません</div>');
@@ -2420,6 +2441,7 @@ function toast(msg, kind, ms) {
 }
 // 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
 const SG_NEWS = [
+  { id: '2026-12-24-ipad', date: '12/24', text: 'iPadで見やすい画面にしました。iPhoneの画面を横に広げるのをやめて、きょう・面談・報告・数字は2列に、LINEタブは左に一覧・右にやり取りで並びます。縦でも横でも使えます。iPhoneの画面は変わりません。' },
   { id: '2026-12-12-tabi2-calendar', date: '12/12', to: 'SAKI', text: '旅キャリの二次面談の予定が、担当の自分のGoogleカレンダーに入らないことがあったのを直しました。これまでは社長のカレンダーからの「招待」で届くだけだったので、カレンダーの設定によっては載りませんでした。これからは二次面談が決まると、担当本人のカレンダーに「旅キャリ二次面談（Sales GO!）」が90分で入り、場所と説明欄に自分のZoomが入ります。日程変更で動き、キャンセルで消えます。12/18 13:00の分ももう入っています。' },
   { id: '2026-12-12-tabi2-member', date: '12/12', text: '旅キャリの二次面談で、担当が「未確認」と出ることがあったのを直しました。二次面談を決めた報告で選んだ担当（カレンダーの「面談担当」と同じ人）を出します。アプリを開き直せばOKです。' },
   { id: '2026-12-11-report-partial-done', date: '12/11', text: '報告を送ったのに、面談が「報告がまだです」のまま出ることがあったのを直しました。反映先の一部だけうまくいかなかった報告（一部要確認）も、報告済みとして数えます。アプリを開き直せばOKです。' },
