@@ -571,6 +571,9 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 .pm-count { font-size: 12px; color: var(--sub); margin: 2px 2px 6px; }
 .pm-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 11px 12px; margin-bottom: 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 .pm-l { min-width: 0; } .pm-l b { display: block; font-size: 15px; } .pm-l small { display: block; font-size: 12px; color: var(--sub); margin-top: 2px; }
+.pm-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; } .pm-tags em { font-style: normal; font-size: 11px; line-height: 1.5; padding: 1px 7px; border-radius: 6px; background: var(--chip); color: var(--ink); }
+.pm-tags em.on { background: var(--accent); color: var(--accent-ink); font-weight: 700; } .pm-head + .pm-tags { margin: 0 0 10px; } .pm-mine { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 10px; } .pm-mine small { font-size: 11px; font-weight: 700; color: var(--sub); }
+.pm-back { display: block; margin: 0 0 8px; padding: 6px 0; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 700; } .pm-likebtn { margin-bottom: 12px; } .pm-tnote { margin: -4px 0 8px; }
 .pm-r { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; } .pm-ic { font-size: 13px; letter-spacing: 2px; } .pm-wait { font-size: 11px; color: var(--sub); letter-spacing: 0; }
 .mat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; } .mat p { margin: 0 0 4px; line-height: 1.6; } .mat small { color: var(--sub); }
 .pm-res { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--chip); color: var(--ink); white-space: nowrap; }
@@ -1153,6 +1156,7 @@ function hearingPane(r) {
   }
   let h = '<div class="glance">' + (x.glance || []).map(g => '<div><small>' + esc(g.k) + '</small><b>' + esc(g.v || '未回答') + '</b></div>').join('') + '</div>';
   h += '<div class="worry"><small>一番の悩み</small><p>' + esc(x.worry || '未回答') + '</p></div>';
+  if (window.PM && PM.like) h += '<button class="go second pm-likebtn" type="button" data-pm-like="' + esc(r.applicant_id) + '" data-nm="' + esc(r.name || '') + '">🎬 似ている成約の方の動画を見る</button>';   // 要望 GB-20261224-0089（past-meetings.js の like）
   h += '<dl class="qa">' + (x.items || []).map(q => '<dt title="' + esc(q.full || q.q) + '">' + esc(q.q) + '</dt><dd' + (q.a ? '' : ' class="none"') + '>' + esc(q.a || '未回答') + '</dd>').join('') + '</dl>';
   return h + '<div class="note">提出 ' + esc(x.at || '—') + '</div>';
 }
@@ -2441,6 +2445,7 @@ function toast(msg, kind, ms) {
 }
 // 「直しました」のお知らせ（GO!全アプリ共通・SHUHEY 12/2）。先頭に1件足すと、開いたときに1回だけ出る
 const SG_NEWS = [
+  { id: '2026-12-24-video-like', date: '12/24', text: '動画タブで、お客様の「属性」（働き方・業種・年代・英語力）と「悩み」から過去の商談を探せるようにしました。検索窓に「会社経営」のように入れても出ます。面談カードの「面談の準備」のヒアリングには「似ている成約の方の動画を見る」ボタンが付き、近い方の成約動画をすぐ開けます。' },
   { id: '2026-12-24-ipad', date: '12/24', text: 'iPadで見やすい画面にしました。iPhoneの画面を横に広げるのをやめて、きょう・面談・報告・数字は2列に、LINEタブは左に一覧・右にやり取りで並びます。縦でも横でも使えます。iPhoneの画面は変わりません。' },
   { id: '2026-12-12-tabi2-calendar', date: '12/12', to: 'SAKI', text: '旅キャリの二次面談の予定が、担当の自分のGoogleカレンダーに入らないことがあったのを直しました。これまでは社長のカレンダーからの「招待」で届くだけだったので、カレンダーの設定によっては載りませんでした。これからは二次面談が決まると、担当本人のカレンダーに「旅キャリ二次面談（Sales GO!）」が90分で入り、場所と説明欄に自分のZoomが入ります。日程変更で動き、キャンセルで消えます。12/18 13:00の分ももう入っています。' },
   { id: '2026-12-12-tabi2-member', date: '12/12', text: '旅キャリの二次面談で、担当が「未確認」と出ることがあったのを直しました。二次面談を決めた報告で選んだ担当（カレンダーの「面談担当」と同じ人）を出します。アプリを開き直せばOKです。' },
