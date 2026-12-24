@@ -93,7 +93,7 @@ window.SGTalk = (function () {
     (p.st !== 'wait' ? '<br>' + esc(hm(p.at)) : '') + '</time></div>' + (p.st === 'ng' && p.why ? '<div class="lg-pend-why">' + esc(p.why) + '</div>' : '');
   function showChat() {   // 送った吹き出しが見える所まで画面を戻す（下の欄で押しても、すぐ目に入るように）
     const c = document.querySelector('.lg-talk.showing .lg-chat') || document.querySelector('.lg-chat'); if (!c) return;
-    const r = c.getBoundingClientRect(), hd = document.querySelector('header'), top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0, bottom = window.innerHeight - (window.innerWidth < 1000 ? 270 : 120);   // スマホは下の「一覧にもどる」と知らせの上に
+    const r = c.getBoundingClientRect(), hd = document.querySelector('header'), top = hd ? Math.max(0, hd.getBoundingClientRect().bottom) : 0, bottom = window.innerHeight - (!SG_WIDE() ? 270 : 120);   // スマホは下の「一覧にもどる」と知らせの上に
     if (r.bottom > bottom || r.bottom < top + 120) window.scrollBy({ top: r.bottom - bottom, behavior: 'smooth' });
   }
   let syncT = [];
@@ -128,7 +128,7 @@ window.SGTalk = (function () {
     if (!on() || !LG.D || !th(fid)) return false;
     if (window.TL && TL.toAd) TL.toAd();   // 旅キャリに切り替えたままだと広告のトークが出ないので（Sales GO!-060）
     LG.sel = fid; LG.sub = 'talk'; LG.showing = true; LG.fil = 'all';
-    if (window.innerWidth < 1000) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} }
+    if (!SG_WIDE()) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} }
     if (TAB !== 'line') showTab('line'); else view();
     window.scrollTo(0, 0); return true;
   }
@@ -196,7 +196,7 @@ window.SGTalk = (function () {
     LG.fresh = false;
     if (was === LG.sel) keep.forEach(o => { const e = document.getElementById(o.k); if (e && !e.readOnly) { e.value = o.v; if (o.f) e.focus(); } });   // 本物のトークを取り直しても、書きかけは消さない（Sales GO!-016）
     const c = document.getElementById('lgChat'); if (c) c.scrollTop = c.scrollHeight;
-    if (window.innerWidth < 1000) {   // スマホ：案の欄も中でスクロールさせず、文の長さまで広げる（スクロールは画面ぜんたいの1本だけ）
+    if (!SG_WIDE() || window.innerWidth < 1000) {   // スマホ・iPad の縦：案の欄も中でスクロールさせず、文の長さまで広げる（スクロールは画面ぜんたいの1本だけ）
       const ta = document.getElementById('lgDraft'); if (ta) { const fit = () => { const y = window.scrollY; ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 4) + 'px'; if (window.scrollY !== y) window.scrollTo(0, y); }; fit(); ta.addEventListener('input', fit); }
     }
     if (window.scrollY !== sy) window.scrollTo(0, sy);   // 読み直しで描き直しても、見ている位置はそのまま（Sales GO!-018）
@@ -206,7 +206,7 @@ window.SGTalk = (function () {
     const all = LG.D.threads || [];
     const pick = t => LG.fil === 'all' || (LG.fil === 'wait' ? WAIT[t.flag] : LG.fil === 'done' ? (t.flag === 'done' || t.flag === 'auto' || t.flag === 'none') : t.flag === LG.fil);
     const list = all.filter(pick);
-    if (!LG.sel && list[0] && window.innerWidth >= 1000) LG.sel = list[0].fid;
+    if (!LG.sel && list[0] && SG_WIDE()) LG.sel = list[0].fid;
     const t = th(LG.sel);
     const fil = FILTERS.map(([k, n]) => '<button type="button" data-lg-fil="' + k + '" class="' + (LG.fil === k ? 'on' : '') + '">' + n + '<span class="n">' + all.filter(x => k === 'all' || (k === 'wait' ? WAIT[x.flag] : k === 'done' ? /done|auto|none/.test(x.flag) : x.flag === k)).length + '</span></button>').join('');
     const items = list.length ? list.map(x => '<div class="lg-thw"><button type="button" class="lg-th' + (x.fid === LG.sel ? ' sel' : '') + '" data-lg-open="' + esc(x.fid) + '">' +
@@ -249,7 +249,7 @@ window.SGTalk = (function () {
     if (ms.length || pd.length) {   // トークの中身（最新20通・2026-11-28 SHUHEY）＋送ったばかりの吹き出し（Sales GO!-016）
       let day = '';
       // スマホはトークの中にスクロールを作らない（画面ぜんたいの1本だけ・Sales GO!-018 SHUHEY「スクロールがしづらい」）。新しい5通を出し、前のやり取りはボタンで開く
-      const phone = window.innerWidth < 1000, cut = phone && !LG.more[t.fid] && ms.length > CHAT_N ? ms.length - CHAT_N : 0;
+      const phone = !SG_WIDE(), cut = phone && !LG.more[t.fid] && ms.length > CHAT_N ? ms.length - CHAT_N : 0;
       const older = cut ? '<button type="button" class="lg-older" data-lg-more="' + esc(t.fid) + '">▲ 前のやり取りを見る（' + cut + '通）</button>' : '';
       h += '<section class="lg-chat" aria-label="トーク"><div class="lg-chat-h"><b>トーク</b><span>' + (ms.length ? '最新' + ms.length + '通' : '送ったばかり') + '</span>' + chip(t.intent) + chip(t.action) + '</div><div class="lg-chat-b" id="lgChat">' + older +
         ms.slice(cut).map(m => { const d = String(m.at).slice(0, 10), sep = d !== day ? '<div class="lg-day">' + esc(md(d)) + '</div>' : ''; day = d;
@@ -470,7 +470,7 @@ window.SGTalk = (function () {
   // ---- 右へスワイプで一覧にもどる（スマホ・2026-11-28 SHUHEY） ----
   const SW = { on: false, x: 0, y: 0, dx: 0, el: null, lock: '' };
   document.addEventListener('touchstart', e => {
-    if (TAB !== 'line' || !LG.showing || window.innerWidth >= 1000 || e.touches.length !== 1) return;
+    if (TAB !== 'line' || !LG.showing || SG_WIDE() || e.touches.length !== 1) return;
     if (e.target.closest('textarea,input,select,[contenteditable]')) return;
     const el = document.querySelector('.lg-talk.showing .lg-conv'); if (!el || !el.contains(e.target)) return;
     SW.on = true; SW.x = e.touches[0].clientX; SW.y = e.touches[0].clientY; SW.dx = 0; SW.el = el; SW.lock = '';
@@ -584,7 +584,7 @@ window.SGTalk = (function () {
     if (window.TL && TL.click(e)) return true;   // 「広告｜旅キャリ」の切り替えと旅キャリの一覧（Sales GO!-026）
     const t = e.target;
     const op = t.closest('[data-lg-open]');
-    if (op) { if (!LG.showing && TAB === 'line') LG.listY = window.scrollY; if (TAB !== 'line') LG.listY = 0; if (!LG.showing && window.innerWidth < 1000) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} } LG.sel = op.dataset.lgOpen; LG.sub = 'talk'; LG.showing = true; if (LG.fil !== 'all' && !(th(LG.sel) && (LG.fil === 'wait' ? WAIT[th(LG.sel).flag] : th(LG.sel).flag === LG.fil))) LG.fil = 'all'; if (TAB !== 'line') showTab('line'); else view(); window.scrollTo(0, 0); return true; }
+    if (op) { if (!LG.showing && TAB === 'line') LG.listY = window.scrollY; if (TAB !== 'line') LG.listY = 0; if (!LG.showing && !SG_WIDE()) { try { history.pushState({ lg: 1 }, ''); } catch (e) {} } LG.sel = op.dataset.lgOpen; LG.sub = 'talk'; LG.showing = true; if (LG.fil !== 'all' && !(th(LG.sel) && (LG.fil === 'wait' ? WAIT[th(LG.sel).flag] : th(LG.sel).flag === LG.fil))) LG.fil = 'all'; if (TAB !== 'line') showTab('line'); else view(); window.scrollTo(0, 0); return true; }
     const go = t.closest('[data-lg-go]'); if (go) { LG.sub = 'talk'; LG.fil = 'wait'; LG.showing = false; showTab('line'); return true; }
     const sb = t.closest('[data-lg-sub]'); if (sb) { LG.sub = sb.dataset.lgSub; if (TAB !== 'line') showTab('line'); else view(); return true; }
     const ak = t.closest('[data-lg-ask]'); if (ak) { if (window.SGVoice) SGVoice.stop(); const v = ((document.getElementById('lgAsk') || {}).value || '').trim(); if (!v) { nudge('#lgAsk', 'AIへの指示を書いてください'); return true; } ask(ak.dataset.lgAsk, v); return true; }
