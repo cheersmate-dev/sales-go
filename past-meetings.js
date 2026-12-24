@@ -91,8 +91,8 @@
     if (f.cat && m.cat !== f.cat) return false;
     if (!no('who') && (f.who === '@others' ? m.member === me() : (f.who && m.member !== f.who))) return false;
     if (f.q) { const q = f.q.replace(/\s/g, ''); if ((m.name + m.plan + m.member + allTags(m).join('/')).replace(/\s/g, '').indexOf(q) < 0) return false; }
-    if (f.attr && !no('tag')) { const i = f.attr.indexOf(':'); if (!tv(m, f.attr.slice(0, i)).includes(f.attr.slice(i + 1))) return false; }
-    if (f.worry && !no('tag') && !tv(m, 'worry').includes(f.worry)) return false;
+    if (f.attr && !no('attr')) { const i = f.attr.indexOf(':'); if (!tv(m, f.attr.slice(0, i)).includes(f.attr.slice(i + 1))) return false; }
+    if (f.worry && !no('worry') && !tv(m, 'worry').includes(f.worry)) return false;
     return true;
   }
 
@@ -115,7 +115,10 @@
       opts.map(o => Array.isArray(o[1]) ? '<optgroup label="' + esc(o[0]) + '">' + o[1].map(x => opt(x, cur)).join('') + '</optgroup>' : opt(o, cur)).join('') + '</select></label>';
     const tagged = all.some(m => m.tags);
     if (!tagged) S.f.attr = S.f.worry = '';
-    const tr = all.filter(m => S.view === 'won' ? m.result === '成約' && pass(m, ['res', 'tag']) : pass(m, S.view === 'who' ? ['who', 'tag'] : ['tag']));   // 件数は、ほかの絞り込みをかけたあとの数
+    const base = S.view === 'won' ? ['res'] : S.view === 'who' ? ['who'] : [];   // 件数は、ほかの絞り込み（もう一方の札も）をかけたあとの数
+    const rowsFor = k => all.filter(m => (S.view !== 'won' || m.result === '成約') && pass(m, base.concat(k)));
+    const keep = (os, v) => v && !os.some(o => o[0] === v) ? os.concat([[v, v + '（0）']]) : os;   // 選んでいる札は0件でも残す（消えると「すべて」に見える）
+    const ra = rowsFor('attr');
     h += '<div class="pm-search"><input id="pmQ" type="search" placeholder="' + (S.view === 'mtg' ? '会議の題・日付でさがす' : tagged ? '名前・プラン・属性・悩みでさがす' : 'お客様の名前・プランでさがす') + '" value="' + esc(S.f.q) + '" autocomplete="off"></div>';
     const vws = VIEWS.map(v => v[0] === 'fb' && window.RecFb ? [v[0], v[1] + RecFb.fbBadge()] : v).filter(v => v[0] !== 'fb' || window.RecFb);
     if (S.view === 'fb' && window.RecFb) { el.innerHTML = h + '<div class="pm-sels">' + sel('view', '見方', vws, S.view) + '</div>' + RecFb.fbView(); return; }
@@ -124,8 +127,8 @@
       (S.view !== 'won' ? sel('res', '結果', [['', 'すべて']].concat(RES.slice(1)), S.f.res) : '') +
       sel('cat', '経路', [['', 'すべて']].concat(CAT.slice(1)), S.f.cat) +
       (S.view !== 'who' ? sel('who', '担当', [['', '全員'], ['@others', '自分以外']].concat(members.map(m => [m, m])), S.f.who) : '') +
-      (tagged ? sel('attr', '属性', [['', 'すべて']].concat(TAGK.map(k => [k[1], tagOpts(tr, k[0]).map(o => [k[0] + ':' + o[0], o[1]])]).filter(g => g[1].length)), S.f.attr) +
-        sel('worry', '悩み', [['', 'すべて']].concat(tagOpts(tr, 'worry')), S.f.worry) : '') + '</div>' +
+      (tagged ? sel('attr', '属性', [['', 'すべて']].concat(TAGK.map(k => [k[1], keep(tagOpts(ra, k[0]), S.f.attr.indexOf(k[0] + ':') === 0 ? S.f.attr.slice(k[0].length + 1) : '').map(o => [k[0] + ':' + o[0], o[1]])]).filter(g => g[1].length)), S.f.attr) +
+        sel('worry', '悩み', [['', 'すべて']].concat(keep(tagOpts(rowsFor('worry'), 'worry'), S.f.worry)), S.f.worry) : '') + '</div>' +
       (S.f.attr || S.f.worry ? '<div class="note pm-tnote">ヒアリングの記録がある方だけが出ます。記録のない面談は、この絞り込みには出ません。</div>' : '');
     if (S.view === 'list' && window.RecFb && !S.f.attr && !S.f.worry) h += RecFb.freshHtml();   // 出したばかりの録画（夜の取り込みの前）
     if (S.view === 'cal') h += drawCal(all);
@@ -206,7 +209,7 @@
     const seq = S.lseq = (S.lseq || 0) + 1, j = await get({ like: id });
     if (seq !== S.lseq || !$('#sheet').classList.contains('on') || $('#sheet').dataset.kind !== 'pm') return;   // 閉じた・ほかを開いたあとの返事は出さない
     const L = j.like;
-    S.like = { head, id, name, html: !j.ok ? '<div class="box y">' + esc(errMsg(j)) + '</div>' : !L || !L.ready ? '<div class="box info">この機能は準備中です。まもなく見られるようになります。</div>' :
+    S.like = { head, id, name, html: !j.ok ? '<div class="box y">' + esc(errMsg(j)) + '</div>' : !L ? '<div class="box y">いまは読み込めませんでした。少し時間をおいて、もう一度開いてください。</div>' : !L.ready ? '<div class="box info">動画の属性・悩みを準備しています。まもなく見られるようになります。</div>' :
       (L.tags ? '<div class="pm-mine"><small>この方の属性・悩み</small>' + tagLine(L) + '</div>' : '') +
       ((L.meetings || []).length ? L.meetings.map(m => card(m, m.hit)).join('') + '<div class="note">✓ が付いたところが同じです。押すと動画と学びメモが開きます。ヒアリングの言葉から自動で選んだ目安です。</div>' :
         '<div class="empty">属性・悩みが近い成約の方は、まだ見つかりませんでした。「動画」タブの「属性」「悩み」でもさがせます。</div>') };
