@@ -61,17 +61,17 @@
   }
   // ---- 入口：先に押して、だれの面談かを選ぶ（GB-20261227-0108） ----
   function entry() {
-    return '<div class="rec-entry"><button class="go" type="button" data-rec-pick>🎬 録画・文字起こしを出す</button><div class="note">押して、だれの面談かを選ぶだけです。</div></div>';
+    return '<div class="rec-entry"><button class="go" type="button" data-rec-pick>🎬 録画・文字起こしを出す</button><div class="note">だれの面談かを選んで、ファイルを出します。</div></div>';
   }
-  const pickRows = () => (typeof rowsAll === 'function' ? rowsAll() : []).filter(r => r && r.applicant_id && !(r.kind === 'tabi2' && !r.name) && pastOf(r))
+  const pickRows = () => (typeof rowsAll === 'function' ? rowsAll() : []).filter(r => r && r.applicant_id && !(r.kind === 'tabi2' && !r.name) && pastOf(r) && !(parse(r.start) > nowD()))   // 先の日付のキャンセルは出さない
     .sort((a, b) => String(b.start).localeCompare(String(a.start)));
   function pickList() {
     const all = pickRows(), q = S.q.trim().toLowerCase();
     const rows = all.filter(r => !q || (custName(r) + ' ' + (r.member || '') + ' ' + md(r.start) + ' ' + (r.project || '')).toLowerCase().includes(q));
     if (!all.length) return '<div class="empty">始まった面談がまだありません。面談が始まると、ここに出ます。</div>';
     if (!rows.length) return '<div class="empty">見つかりません。名前を短くしてさがしてみてください。</div>';
-    const row = r => { const n = (S.recs[r.applicant_id] || []).filter(x => x.status !== 'up').length;
-      return '<button type="button" class="mc" data-rec-up="' + esc(r.applicant_id) + '" data-rec-from="pick"><span class="t">' + esc(md(r.start)) + '</span><span><span class="nm">' + custName(r) + '</span><span class="sb" style="display:block">' + esc(r.project || '') + '・担当 ' + esc(r.member || '未確認') + '</span></span><span class="go-r">' + (n ? '✓ 出した（' + n + '）' : '選ぶ') + '</span></button>'; };
+    const row = r => { const got = (S.recs[r.applicant_id] || []).filter(x => x.status !== 'up'), v = got.some(x => !x.text), w = got.some(x => x.text);   // 録画と文字起こしは分けて出す（片方の出し忘れに気づける）
+      return '<button type="button" class="mc" data-rec-up="' + esc(r.applicant_id) + '" data-rec-from="pick"><span class="t">' + esc(md(r.start)) + '</span><span><span class="nm">' + custName(r) + '</span><span class="sb" style="display:block">' + esc(r.project || '') + '・担当 ' + esc(r.member || '未確認') + '</span></span><span class="go-r">' + (v || w ? (v ? '✓録画' : '録画まだ') + '<br>' + (w ? '✓文字' : '文字まだ') : '選ぶ') + '</span></button>'; };
     return rows.map(row).join('');
   }
   function drawPick() {
