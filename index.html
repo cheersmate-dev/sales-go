@@ -498,6 +498,8 @@ html:root { --gm-accent: var(--accent); --gm-hot: var(--bad); --gm-ink: var(--in
 .rec-who { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; } .rec-who b { font-size: 16px; color: var(--head); } .rec-who small { font-size: 12px; color: var(--sub); }
 .rec-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
 .rec-item span { display: flex; flex-direction: column; font-weight: 700; } .rec-item small { font-weight: 400; font-size: 12px; color: var(--sub); } .rec-item .go { width: auto; padding: 8px 16px; margin: 0; }
+.rec-entry { margin: 0 0 14px; } .rec-entry .go { margin: 0; } .rec-entry .note { margin: 4px 2px 0; }
+.rec-q { width: 100%; box-sizing: border-box; margin: 0 0 10px; } .rec-back { align-self: flex-start; border: 0; background: none; padding: 8px 0 2px; font: 700 13px/1.4 var(--font-jp); color: var(--accent); cursor: pointer; }
 .rec-st { font-size: 12px; color: var(--sub); }
 .rec-pick { display: block; text-align: center; cursor: pointer; margin: 6px 0; }
 .rec-bar { height: 10px; border-radius: 6px; background: var(--chip); overflow: hidden; margin: 10px 0 4px; } .rec-bar i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
@@ -983,6 +985,7 @@ function renderMeet() {
       '<span class="n">' + rowsAll().filter(r => left(r) && (!k || r.member === k)).length + '</span></button>').join('') + '</div>';
   }
   h += rebookHtml();   // 日程の取り直しの予約URL（1時間）
+  if (window.RecFb) h += RecFb.entry();   // 🎬 録画を出す：先に押して、だれの面談かを選ぶ（GB-20261227-0108）
   h += '<button type="button" class="rules-link" data-rules>📘 日程のルールと使い方を見る ›</button>';
   h += teamHtml();
   const xw = WATCH._ext;
@@ -1383,7 +1386,7 @@ function card(r) {
   if (+r.comments_unread) b += '<span class="badge new">💬 新着コメント ' + (+r.comments_unread) + '</span>';   // 2026-11-26 006
   else if ((r.comments || []).length) b += '<span class="badge">💬 コメント ' + r.comments.length + '</span>';
   let h = '<div class="card' + (OPEN === id ? ' open' : '') + '" data-id="' + esc(id) + '"><div class="row"><div class="tp"><span class="nm">' + custName(r) + '</span>' +
-    '<span class="when">' + esc(mdt(r.start)) + '</span></div><div class="sub">担当 ' + esc(r.member || '未確認') + '・' + esc(r.stage) + '</div><div class="badges">' + b + '</div>' + prepSummary(r) + '</div><div class="actions">' + (window.CaseAsk ? CaseAsk.cardBtn(r) : '') + prepHtml(r) + cmtHtml(r);   // 面談の準備をいちばん上に（2026-11-26 SHUHEY）・その下にコメント（006）
+    '<span class="when">' + esc(mdt(r.start)) + '</span></div><div class="sub">担当 ' + esc(r.member || '未確認') + '・' + esc(r.stage) + '</div><div class="badges">' + b + '</div>' + prepSummary(r) + '</div><div class="actions">' + (window.RecFb ? RecFb.cardBtn(r) : '') + (window.CaseAsk ? CaseAsk.cardBtn(r) : '') + prepHtml(r) + cmtHtml(r);   // 面談の準備をいちばん上に（2026-11-26 SHUHEY）・その下にコメント（006）
   const dis = busy ? ' disabled' : '';
   if (window.LG) h += LG.cardLink(r);   // LINE GO! が off のときは今までの「LINEトークを開く」（Sales GO!-007）
   else if (r.talk_url) h += '<div class="act"><a class="go second" style="display:block;text-align:center;text-decoration:none" href="' + esc(r.talk_url) + '" target="_blank" rel="noopener noreferrer">💬 LINEトークを開く（1対1）</a></div>';   // 2026-11-26 SHUHEY
@@ -1405,7 +1408,6 @@ function card(r) {
       '<button class="go second" type="button" data-op="seminar_day"' + dis + '>動画の日を入れる</button>' +
       '<div class="note">' + (((D.features || {}).tabi_seminar === 'on') ? 'お客様へは、旅キャリLINEから動画の日のご案内・前日20時・その日から動画6本が自動で届きます（前に入れた日と違えば、変更のご案内）。' : 'いまはまだ自動では届きません。入れておくと、切り替えのあと自動の対象になります。') + '</div></div>';
   }
-  if (window.RecFb) h += RecFb.cardBtn(r);   // 🎬 録画を出す（Sales GO!-046・2026-12-09）
   if (r.project === '旅キャリ' && tabiTpls().length && (isAdmin() || String(r.member || '').toUpperCase() === String((D.user || {}).member || '').toUpperCase())) h += contractBlock() + tplBlock(tabiTpls(), dis, '旅キャリの公式LINEから送ります。');   // 広告と同じ「契約書を送る」「LINEで送る」（Sales GO!-069）
   if (r.project === '旅キャリ' && r.tabi_ops) {   // 旅キャリのキャンセル・日程変更（受け口が me の tabi_ops で許したときだけ・2026-11-27 Sales GO!-004）
     const t2w = !!(D.features && (D.features.op_tabi2_write === true || D.features.op_tabi2_write === 'on'));   // 二次面談の書き込み（段3・Mac mini の second_write と合わせて入れる）

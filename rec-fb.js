@@ -1,6 +1,7 @@
 // 面談の録画を出す・リクエスト式のフィードバック（Sales GO!-046・2026-12-09）
 // SHUHEY「Sales GOに動画をアップロードする仕組み」「フィードバックの仕組み」「フィードバック動画をSales GOの中で（今はLoom）」
 // - 面談カード：「🎬 録画を出す」→ 8MB ずつ中継（/rec）へ。中継が Dropbox の専用箱へつなぐ。名前（日付・お客様・担当）は自動
+// - 動画タブ・面談タブのいちばん上：「🎬 録画・文字起こしを出す」→ だれの面談かを選ぶ → ファイルを選ぶ（GB-20261227-0108・SHUHEY 12/27「押してから、だれの面談だったかを選べる方が分かりやすい」）
 // - 動画タブ：「提出したて」（夜の取り込みを待たずに見られる）と「🙋 フィードバック」（聞きたい場面のリクエストとコーチの答え）
 // - 過去の商談の動画の下：「🙋 この場面を聞きたい」（いま再生している秒が入る）
 // - コーチ（YUSUKE先生など）：答えをことばで、または「🎥 画面と声で撮る」（パソコン）・「カメラで撮る」（スマホ）で返す。Loom はいらない
@@ -11,7 +12,7 @@
   const CHUNK = 8 * 1024 * 1024, REC_MAX = 4 * 1024 * 1024 * 1024, FB_MAX = 1024 * 1024 * 1024;
   const TYPES = { mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', webm: 'video/webm', m4a: 'audio/mp4', mp3: 'audio/mpeg', vtt: 'text/vtt', txt: 'text/plain', srt: 'application/x-subrip' };   // 文字起こしも（SHUHEY 12/9）
   const isText = t => /^text\/|subrip/.test(String(t || ''));
-  const S = { recs: {}, fresh: null, fb: null, coach: false, ready: true, up: null, loading: false, rec: null };
+  const S = { recs: {}, fresh: null, fb: null, coach: false, ready: true, up: null, loading: false, rec: null, busy: false, q: '', picked: false };
   const typeOf = f => { const ext = (String(f.name || '').split('.').pop() || '').toLowerCase(); if (ext === 'vtt' || ext === 'srt') return TYPES[ext];   // 端末によって vtt が text/plain や空で来る
     const t = String(f.type || '').toLowerCase(); if (Object.values(TYPES).includes(t)) return t; if (t === 'audio/x-m4a') return 'audio/mp4';
     return TYPES[(String(f.name || '').split('.').pop() || '').toLowerCase()] || ''; };
@@ -58,19 +59,49 @@
     const n = got ? got.filter(x => x.status !== 'up').length : 0;
     return '<div class="act"><button class="go second" type="button" data-rec-up="' + esc(r.applicant_id) + '">🎬 ' + (n ? '録画・文字起こし（' + n + '）を見る・足す' : '録画・文字起こしを出す（Zoom のファイルをそのまま）') + '</button></div>';
   }
-  async function openRec(id) {
+  // ---- 入口：先に押して、だれの面談かを選ぶ（GB-20261227-0108） ----
+  function entry() {
+    return '<div class="rec-entry"><button class="go" type="button" data-rec-pick>🎬 録画・文字起こしを出す</button><div class="note">だれの面談かを選んで、ファイルを出します。</div></div>';
+  }
+  const pickRows = () => (typeof rowsAll === 'function' ? rowsAll() : []).filter(r => r && r.applicant_id && !(r.kind === 'tabi2' && !r.name) && pastOf(r) && !(parse(r.start) > nowD()))   // 先の日付のキャンセルは出さない
+    .sort((a, b) => String(b.start).localeCompare(String(a.start)));
+  function pickList() {
+    const all = pickRows(), q = S.q.trim().toLowerCase();
+    const rows = all.filter(r => !q || (custName(r) + ' ' + (r.member || '') + ' ' + md(r.start) + ' ' + (r.project || '')).toLowerCase().includes(q));
+    if (!all.length) return '<div class="empty">始まった面談がまだありません。面談が始まると、ここに出ます。</div>';
+    if (!rows.length) return '<div class="empty">見つかりません。名前を短くしてさがしてみてください。</div>';
+    const row = r => { const got = (S.recs[r.applicant_id] || []).filter(x => x.status !== 'up'), v = got.some(x => !x.text), w = got.some(x => x.text);   // 録画と文字起こしは分けて出す（片方の出し忘れに気づける）
+      return '<button type="button" class="mc" data-rec-up="' + esc(r.applicant_id) + '" data-rec-from="pick"><span class="t">' + esc(md(r.start)) + '</span><span><span class="nm">' + custName(r) + '</span><span class="sb" style="display:block">' + esc(r.project || '') + '・担当 ' + esc(r.member || '未確認') + '</span></span><span class="go-r">' + (v || w ? (v ? '✓録画' : '録画まだ') + '<br>' + (w ? '✓文字' : '文字まだ') : '選ぶ') + '</span></button>'; };
+    return rows.map(row).join('');
+  }
+  function drawPick() {
+    openSheet(top('🎬 だれの面談の録画ですか？') + (pickRows().length > 6 ? '<input type="search" class="rec-q" data-rec-q placeholder="お客様の名前・日付でさがす" aria-label="面談をさがす" autocomplete="off" value="' + esc(S.q) + '">' : '') +
+      '<div id="recPickL">' + pickList() + '</div><div class="note">新しい順に、14日前までの面談が出ます。それより前の録画は、今までどおり Dropbox のファイルリクエストで出してください。</div>', 'recpick');
+  }
+  async function openPick() {
+    if (S.busy) { drawRec('', true); return; }
+    S.q = ''; drawPick();
+    const j = await call('rec_list', {});   // 出したことがある面談に「✓ 出した」を付ける（読めなくても選べる）
+    if (!j.ok) return;
+    const by = {}; (j.recs || []).forEach(x => { if (x.case) (by[x.case] = by[x.case] || []).push(x); });
+    Object.assign(S.recs, by);
+    const l = $('#recPickL'); if (l && $('#sheet').dataset.kind === 'recpick') l.innerHTML = pickList();
+  }
+  async function openRec(id, picked) {
+    if (S.busy) { toast('いま送っています。終わってから次の面談を選んでください'); drawRec('', true); return; }
     const r = typeof meetingById === 'function' ? meetingById(id) : null;
     if (!r) return;
-    S.rec = r;
+    S.rec = r; S.picked = !!picked;
     openSheet(top('🎬 面談の録画') + '<div class="note">読み込んでいます…</div>', 'rec');
     const j = await call('rec_list', { case: id });
     if (j.ok) { S.recs[id] = j.recs || []; S.ready = j.ready !== false; }
+    if (S.rec !== r || S.busy || $('#sheet').dataset.kind !== 'rec' || !$('#sheet').classList.contains('on')) return;   // 読んでいる間に閉じた・別の面談を選んだ
     drawRec(j.ok ? '' : errMsg(j));
   }
   function drawRec(err, busy) {
     const r = S.rec; if (!r) return;
     const list = S.recs[r.applicant_id] || [];
-    let h = top('🎬 面談の録画') + '<div class="rec-who"><b>' + custName(r) + '</b><small>' + esc(md(r.start)) + '・担当 ' + esc(r.member || '') + '</small></div>';
+    let h = top('🎬 面談の録画') + '<div class="rec-who"><b>' + custName(r) + '</b><small>' + esc(md(r.start)) + '・担当 ' + esc(r.member || '') + '</small>' + (S.picked && !busy ? '<button type="button" class="rec-back" data-rec-pick>‹ 面談を選び直す</button>' : '') + '</div>';
     if (err) h += '<div class="box y">' + esc(err) + '</div>';
     if (!S.ready) h += '<div class="box y">録画の置き場の準備がまだです。もうしばらくは、今までどおり Dropbox のファイルリクエストで出してください。</div>';
     h += list.filter(x => x.status !== 'up').map(x => '<div class="rec-item"><span>' + (x.text ? '📝 ' : '🎬 ') + esc(md(x.date)) + (x.text ? ' の文字起こし' : ' の録画') + '<small>' + mb(x.mb * 1024 * 1024) + '・' + esc(x.by) + '・' + ago(x.at) + '</small></span>' +
@@ -83,25 +114,29 @@
     openSheet(h, 'rec');
   }
   async function sendRecs(files) {   // 録画と文字起こしを続けて送る
+    if (S.busy) return;
     for (const f of files) { const ok = await sendRec(f, files.length > 1); if (!ok) return; }
   }
   async function sendRec(file, many) {
-    const r = S.rec; if (!r || !file) return false;
+    const r = S.rec; if (!r || !file || S.busy) return false;
     const type = typeOf(file);
     if (!type) { toast('録画は MP4・MOV・WebM、文字起こしは VTT・TXT を選んでください（' + (file.name || '') + '）'); return false; }
     if (file.size > (isText(type) ? 50 * 1024 * 1024 : REC_MAX)) { toast((isText(type) ? '文字起こしは50MB' : '録画は4GB') + 'までです（いま' + mb(file.size) + '）'); return false; }
     const start = String(r.start || '').slice(0, 10);
     const meta = { case: r.applicant_id, date: /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : '', name: r.kind === 'tabi2' ? (r.name || r.insta || '') : (r.name || ''), member: r.member || '', cat: r.project === '旅キャリ' ? '旅キャリ' : '広告経由' };
+    S.busy = true;   // 送っている間は、ほかの面談に切り替えない（2つ目のファイルが別の人に付くのを防ぐ）
     drawRec('', true);
     try {
       await upload(file, 'rec', meta, p => { const b = $('#recPct'), t = $('#recPctT'); if (b) b.style.width = p + '%'; if (t) t.textContent = '送っています… ' + p + '%（画面を閉じないでください）'; });
       toast((isText(type) ? '文字起こし' : '録画') + 'を出しました。ありがとうございます！', 'ok');
-      S.fresh = null;
       const j = await call('rec_list', { case: r.applicant_id }); if (j.ok) S.recs[r.applicant_id] = j.recs || [];
+      S.busy = false;
       drawRec('');
+      load(() => { if (typeof TAB !== 'undefined' && TAB === 'video' && window.PM && PM.render) PM.render(); });   // 動画タブの「提出したて」にすぐ出す
       if (typeof render === 'function') render();
       return true;
     } catch (e) {
+      S.busy = false;
       if (S.up) S.up.caseId = r.applicant_id;
       drawRec(e.why || '送れませんでした');
       return false;
@@ -240,7 +275,8 @@
   // ---- クリック ----
   document.addEventListener('click', e => {
     const t = e.target;
-    const up = t.closest('[data-rec-up]'); if (up) { e.stopPropagation(); openRec(up.dataset.recUp); return; }
+    const up = t.closest('[data-rec-up]'); if (up) { e.stopPropagation(); openRec(up.dataset.recUp, up.dataset.recFrom === 'pick'); return; }
+    if (t.closest('[data-rec-pick]')) { e.stopPropagation(); openPick(); return; }
     const pl = t.closest('[data-rec-play]'); if (pl) { if (pl.dataset.fbSeen) { call('fb_seen', { id: pl.dataset.fbSeen }); const x = (S.fb || []).find(y => y.id === pl.dataset.fbSeen); if (x) x.seen = true; } play(pl.dataset.recPlay, pl.dataset.recTitle || '録画'); return; }
     if (t.closest('[data-rec-resume]')) { sendRec(S.up && S.up.file); return; }
     const ak = t.closest('[data-fb-ask]'); if (ak) { askForm(ak.dataset.fbAsk, ak.dataset.fbTitle); return; }
@@ -259,6 +295,11 @@
     if (t.matches && t.matches('[data-fb-file]') && t.files && t.files[0]) { const f = t.files[0]; if (!typeOf(f)) { toast('動画を選んでください'); return; } R.blob = f; paintRec(); }
   });
 
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.matches && t.matches('[data-rec-q]')) { S.q = t.value; const l = $('#recPickL'); if (l) l.innerHTML = pickList(); }
+  });
+
   // ---- 見本（?demo=1）。すべて架空 ----
   const DM = { recs: [], fb: [{ id: 'f1', lib_id: 'd1', title: '12/2 KAZUKIの面談', t: 760, ask: '家族の反対の話が出たところ。ここで材料を渡す前に、もう一歩聞くならどう聞きますか？', asker: 'みほん', mine: true, at: Math.floor(Date.now() / 1000) - 7200, answer: '', video_id: '', coach: '', answered_at: 0, seen: false },
     { id: 'f2', lib_id: 'd5', title: '12/2 HIROEの面談', t: 420, ask: '比べる材料が無かったところ、どの順番で見せるとよかったですか？', asker: 'みほん2', mine: false, at: Math.floor(Date.now() / 1000) - 86400, answer: '価格の前に「自分でやった場合」の1枚を。順番は 痛み → 自分でやると → 私たちと の3つです。', video_id: 'demov', coach: 'コーチ', answered_at: Math.floor(Date.now() / 1000) - 3600, seen: true }] };
@@ -275,5 +316,5 @@
   const _upload = upload;
   upload = async function (f, k, m, p) { const id = await _upload(f, k, m, p); if (isDemo() && k === 'rec') DM.recs.unshift({ id, text: isText(typeOf(f)), case: m.case, name: m.name, date: m.date, member: m.member, cat: m.cat, status: 'done', at: Math.floor(Date.now() / 1000), mb: Math.round(f.size / 1048576), by: 'みほん' }); return id; };
 
-  window.RecFb = { cardBtn, load, freshHtml, fbView, fbBadge, detailHtml, state: S };
+  window.RecFb = { entry, cardBtn, load, freshHtml, fbView, fbBadge, detailHtml, state: S };
 })();

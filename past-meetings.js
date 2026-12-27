@@ -78,7 +78,7 @@
   function render() {
     if (typeof TAB === 'undefined' || TAB !== 'video' || !box()) return;
     if (window.RecFb && !S.rf) { S.rf = 1; RecFb.load(() => { if (TAB === 'video' && S.list) draw(); }); }   // 提出したて・フィードバック（Sales GO!-046）
-    if (!S.list && !S.err) { box().innerHTML = '<div class="sec-h"><h2>🎬 過去の商談</h2></div><div class="note">読み込んでいます…</div>'; load(); return; }
+    if (!S.list && !S.err) { box().innerHTML = (window.RecFb ? RecFb.entry() : '') + '<div class="sec-h"><h2>🎬 過去の商談</h2></div><div class="note">読み込んでいます…</div>'; load(); return; }
     if (document.activeElement && /^pmQ$/.test(document.activeElement.id)) return;   // 打っている途中に読み直しが来ても描き直さない
     draw();
   }
@@ -105,7 +105,7 @@
 
   function draw() {
     const el = box(); if (!el) return;
-    let h = '<div class="sec-h"><h2>🎬 過去の商談</h2><span class="hint">押すと動画と学びメモ</span></div>';
+    let h = (window.RecFb ? RecFb.entry() : '') + '<div class="sec-h"><h2>🎬 過去の商談</h2><span class="hint">押すと動画と学びメモ</span></div>';
     if (S.err) { el.innerHTML = h + '<div class="box y">' + esc(S.err) + '</div>'; return; }
     const all = (S.list || []).filter(m => !isMtg(m)), mtgs = (S.list || []).filter(isMtg);
     const members = [...new Set(all.map(m => m.member))].sort();
